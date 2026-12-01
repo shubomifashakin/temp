@@ -14,8 +14,7 @@ import { Reflector } from '@nestjs/core';
 
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
-import { RedisService } from '../../core/redis/redis.service';
-import { DatabaseService } from '../../core/database/database.service';
+import { RedisService, DatabaseService } from '../../core';
 
 import { TOKEN } from '../constants';
 import { makeBlacklistedKey } from '../utils';
@@ -46,8 +45,7 @@ export class AuthGuard implements CanActivate {
         const request = ctx.switchToHttp().getRequest<Request>();
         const bearerToken = request.headers.authorization?.split(' ')[1];
         const accessToken = request.cookies[TOKEN.ACCESS.TYPE] as
-          | string
-          | undefined;
+          string | undefined;
 
         if (bearerToken) {
           this.logger.debug({

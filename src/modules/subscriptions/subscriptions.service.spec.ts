@@ -9,14 +9,16 @@ import {
 
 import { SubscriptionsService } from './subscriptions.service';
 
-import { PolarService } from '../../core/polar/polar.service';
-import { DatabaseService } from '../../core/database/database.service';
+import {
+  PolarService,
+  DatabaseService,
+  AppConfigService,
+  RedisService,
+} from '../../core';
 import {
   SubscriptionStatus,
   SubscriptionProvider,
 } from '../../../generated/prisma/enums';
-import { AppConfigService } from '../../core/app-config/app-config.service';
-import { RedisService } from '../../core/redis/redis.service';
 
 const mockDatabaseService = {
   subscription: {

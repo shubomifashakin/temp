@@ -7,27 +7,31 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
-import { AuthModule } from './modules/auth/auth.module';
-import { UsersModule } from './modules/users/users.module';
-import { FilesModule } from './modules/files/files.module';
-import { LinksModule } from './modules/links/links.module';
-import { HealthModule } from './modules/health/health.module';
-import { WebhooksModule } from './modules/webhooks/webhooks.module';
-import { SchedulerModule } from './modules/scheduler/scheduler.module';
-import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
+import {
+  AuthModule,
+  UsersModule,
+  FilesModule,
+  LinksModule,
+  HealthModule,
+  WebhooksModule,
+  SchedulerModule,
+  SubscriptionsModule,
+} from './modules';
 
-import { S3Module } from './core/s3/s3.module';
-import { SqsModule } from './core/sqs/sqs.module';
-import { RedisModule } from './core/redis/redis.module';
-import { PolarModule } from './core/polar/polar.module';
-import { LoggerModule } from './core/logger/logger.module';
-import { RedisService } from './core/redis/redis.service';
-import { HasherModule } from './core/hasher/hasher.module';
-import { DatabaseModule } from './core/database/database.module';
-import { AppConfigModule } from './core/app-config/app-config.module';
-import { AppConfigService } from './core/app-config/app-config.service';
+import {
+  S3Module,
+  SqsModule,
+  RedisModule,
+  PolarModule,
+  LoggerModule,
+  RedisService,
+  HasherModule,
+  DatabaseModule,
+  AppConfigModule,
+  AppConfigService,
+} from './core';
 
-import { validateConfig } from './common/utils';
+import { validateConfig } from './common';
 
 @Module({
   imports: [

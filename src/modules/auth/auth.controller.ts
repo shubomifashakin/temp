@@ -15,11 +15,11 @@ import {
   ApiQuery,
   ApiResponse,
 } from '@nestjs/swagger';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import { AppConfigService } from '../../core';
 
 import { AuthService } from './auth.service';
 
-import { TOKEN } from '../../common/constants';
+import { TOKEN } from '../../common';
 
 @Controller('auth')
 export class AuthController {

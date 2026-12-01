@@ -5,10 +5,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { WebhooksService } from './webhooks.service';
 import { WebhooksController } from './webhooks.controller';
 
-import { PolarModule } from '../../core/polar/polar.module';
-import { DatabaseModule } from '../../core/database/database.module';
-import { AppConfigModule } from '../../core/app-config/app-config.module';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import {
+  PolarModule,
+  DatabaseModule,
+  AppConfigModule,
+  AppConfigService,
+} from '../../core';
 
 const mockWebhooksService = {
   handleFileEvents: jest.fn(),

@@ -36,8 +36,7 @@ import { PLAN_INFO } from './common/constants';
 import { GetFileDto } from './dtos/get-file.dto';
 import { UploadFileDto } from './dtos/upload-file.dto';
 
-import { AuthGuard } from '../../common/guards/auth.guard';
-import { SubscriptionPlanInterceptor } from '../../common/interceptors/subscription.interceptor';
+import { AuthGuard, SubscriptionPlanInterceptor } from '../../common';
 
 import { UpdateFileDto } from './dtos/update-file.dto';
 import { CreateLinkDto } from './dtos/create-link.dto';

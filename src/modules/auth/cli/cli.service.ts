@@ -10,13 +10,12 @@ import { createHash } from 'node:crypto';
 import { v4 as uuid } from 'uuid';
 
 import { makeCliAuthCodeKey } from './common/utils';
-import { MINUTES_10 } from '../../../common/constants';
+import { MINUTES_10 } from '../../../common';
 
 import { CliAuthInitResponse } from './dto/init-response.dto';
 import { CliGetTokenResponseDto } from './dto/get-token-response.dto';
 
-import { RedisService } from '../../../core/redis/redis.service';
-import { DatabaseService } from '../../../core/database/database.service';
+import { RedisService, DatabaseService } from '../../../core';
 
 @Injectable()
 export class CliService {

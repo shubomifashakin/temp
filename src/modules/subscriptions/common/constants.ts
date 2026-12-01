@@ -1,1 +1,1 @@
-export { benefits, mappedPolarIntervals } from '../../../common/constants';
+export { benefits, mappedPolarIntervals } from '../../../common';

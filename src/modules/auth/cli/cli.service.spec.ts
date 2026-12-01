@@ -3,8 +3,7 @@ import { UnauthorizedException } from '@nestjs/common';
 
 import { CliService } from './cli.service';
 
-import { RedisService } from '../../../core/redis/redis.service';
-import { DatabaseService } from '../../../core/database/database.service';
+import { RedisService, DatabaseService } from '../../../core';
 
 const mockRedisService = {
   set: jest.fn(),

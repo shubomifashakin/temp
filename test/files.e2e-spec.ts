@@ -17,13 +17,17 @@ import { AppModule } from '../src/app.module';
 
 import { ValidationError } from 'class-validator';
 
-import { S3Service } from '../src/core/s3/s3.service';
-import { SqsService } from '../src/core/sqs/sqs.service';
-import { RedisService } from '../src/core/redis/redis.service';
-import { DatabaseService } from '../src/core/database/database.service';
-import { makeFileCacheKey } from '../src/modules/files/common/utils';
-import { PrismaClientKnownRequestFilterFilter } from '../src/common/filters/prisma-client-known-request.filter';
-import { PrismaClientUnknownRequestFilterFilter } from '../src/common/filters/prisma-client-unknown-request.filter';
+import {
+  S3Service,
+  SqsService,
+  RedisService,
+  DatabaseService,
+} from '../src/core';
+import { makeFileCacheKey } from '../src/modules';
+import {
+  PrismaClientKnownRequestFilter,
+  PrismaClientUnknownRequestFilter,
+} from '../src/common';
 
 const mockLogger = {
   error: jest.fn(),
@@ -98,8 +102,8 @@ describe('FilesController (e2e)', () => {
     );
 
     app.useGlobalFilters(
-      new PrismaClientKnownRequestFilterFilter(),
-      new PrismaClientUnknownRequestFilterFilter(),
+      new PrismaClientKnownRequestFilter(),
+      new PrismaClientUnknownRequestFilter(),
     );
 
     app.use(cookieParser());

@@ -26,19 +26,21 @@ jest.mock('../../telemetry/metrics', () => ({
   },
 }));
 
-import { MINUTES_10 } from '../../common/constants';
-import { S3Module } from '../../core/s3/s3.module';
-import { S3Service } from '../../core/s3/s3.service';
-import { SqsModule } from '../../core/sqs/sqs.module';
-import { SqsService } from '../../core/sqs/sqs.service';
-import { RedisModule } from '../../core/redis/redis.module';
-import { RedisService } from '../../core/redis/redis.service';
-import { HasherModule } from '../../core/hasher/hasher.module';
-import { HasherService } from '../../core/hasher/hasher.service';
-import { DatabaseModule } from '../../core/database/database.module';
-import { DatabaseService } from '../../core/database/database.service';
-import { AppConfigService } from '../../core/app-config/app-config.service';
-import { AppConfigModule } from '../../core/app-config/app-config.module';
+import { MINUTES_10 } from '../../common';
+import {
+  S3Module,
+  S3Service,
+  SqsModule,
+  SqsService,
+  RedisModule,
+  RedisService,
+  HasherModule,
+  HasherService,
+  DatabaseModule,
+  DatabaseService,
+  AppConfigService,
+  AppConfigModule,
+} from '../../core';
 
 const mockDatabaseService = {
   file: {

@@ -23,7 +23,7 @@ import { SubscriptionsService } from './subscriptions.service';
 import { CreateCheckoutDto } from './common/dtos/create-checkout.dto';
 import { GetPlansResponse } from './common/dtos/get-plans-response.dto';
 
-import { AuthGuard } from '../../common/guards/auth.guard';
+import { AuthGuard } from '../../common';
 import { GetSubscriptionResponse } from './common/dtos/get-subscription.dto';
 import { CreateCheckoutResponse } from './common/dtos/create-checkout-response.dto';
 

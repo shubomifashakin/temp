@@ -18,13 +18,14 @@ import { AppModule } from '../src/app.module';
 
 import { ValidationError } from 'class-validator';
 
-import { DatabaseService } from '../src/core/database/database.service';
-import { PolarService } from '../src/core/polar/polar.service';
+import { DatabaseService, PolarService } from '../src/core';
 import { EventType } from '@polar-sh/sdk/models/operations/webhookslistwebhookdeliveries';
 import { Order } from '@polar-sh/sdk/models/components/order';
 import { Subscription } from '@polar-sh/sdk/models/components/subscription';
-import { PrismaClientKnownRequestFilterFilter } from '../src/common/filters/prisma-client-known-request.filter';
-import { PrismaClientUnknownRequestFilterFilter } from '../src/common/filters/prisma-client-unknown-request.filter';
+import {
+  PrismaClientKnownRequestFilter,
+  PrismaClientUnknownRequestFilter,
+} from '../src/common';
 import { BillingInterval, Plan } from '../generated/prisma/enums';
 
 const testSubscriptionId = 'test-subscription-id';
@@ -102,8 +103,8 @@ describe('SubscriptionsWebhooksController (e2e)', () => {
     app.use(cookieParser());
 
     app.useGlobalFilters(
-      new PrismaClientKnownRequestFilterFilter(),
-      new PrismaClientUnknownRequestFilterFilter(),
+      new PrismaClientKnownRequestFilter(),
+      new PrismaClientUnknownRequestFilter(),
     );
     await app.init();
 

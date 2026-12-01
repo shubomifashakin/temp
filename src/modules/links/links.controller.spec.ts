@@ -4,13 +4,15 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { LinksController } from './links.controller';
 import { LinksService } from './links.service';
 
-import { DatabaseModule } from '../../core/database/database.module';
-import { RedisModule } from '../../core/redis/redis.module';
-import { S3Module } from '../../core/s3/s3.module';
-import { SqsModule } from '../../core/sqs/sqs.module';
-import { HasherModule } from '../../core/hasher/hasher.module';
-import { AppConfigModule } from '../../core/app-config/app-config.module';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import {
+  DatabaseModule,
+  RedisModule,
+  S3Module,
+  SqsModule,
+  HasherModule,
+  AppConfigModule,
+  AppConfigService,
+} from '../../core';
 
 const mockLogger = {
   error: jest.fn(),
