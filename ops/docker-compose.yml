@@ -2,21 +2,6 @@ services:
   postgres:
     container_name: temp_postgres
     image: postgres:18.1
-    logging:
-      driver: loki
-      options:
-        loki-url: 'http://127.0.0.1:3100/loki/api/v1/push'
-        loki-external-labels: 'container={{.Name}}'
-        mode: non-blocking
-        max-buffer-size: 4m
-        loki-pipeline-stages: |
-          - regex:
-              expression: '(?i)\[?\d+\]?\s+(?P<level>LOG|INFO|WARNING|ERROR|FATAL|PANIC|DEBUG):'
-          - template:
-              source: level
-              template: '{{ ToLower .Value }}'
-          - labels:
-              level:
     security_opt:
       - no-new-privileges:true
     volumes:
@@ -44,13 +29,6 @@ services:
     container_name: temp_redis
     image: redis:8.4
     mem_limit: 256m
-    logging:
-      driver: loki
-      options:
-        loki-url: 'http://127.0.0.1:3100/loki/api/v1/push'
-        loki-external-labels: 'container={{.Name}}'
-        mode: non-blocking
-        max-buffer-size: 4m
     security_opt:
       - no-new-privileges:true
     volumes:
@@ -69,28 +47,6 @@ services:
     image: 545plea/temp:latest
     container_name: temp
     mem_limit: 512m
-    logging:
-      driver: loki
-      options:
-        loki-url: 'http://127.0.0.1:3100/loki/api/v1/push'
-        loki-external-labels: 'container={{.Name}}'
-        mode: non-blocking
-        max-buffer-size: 4m
-        loki-pipeline-stages: |
-          - json:
-              expressions:
-                level: level_label
-                timestamp: timestamp
-                message: message
-                environment: environment
-                service: service
-          - labels:
-              level:
-              service:
-              environment:
-          - timestamp:
-              source: timestamp
-              format: "2006-01-02T15:04:05.000Z"
     security_opt:
       - no-new-privileges:true
     read_only: true
@@ -127,13 +83,6 @@ services:
     container_name: clamd
     image: clamav/clamav:1.5-debian
     mem_limit: 2g
-    logging:
-      driver: loki
-      options:
-        loki-url: 'http://127.0.0.1:3100/loki/api/v1/push'
-        loki-external-labels: 'container={{.Name}}'
-        mode: non-blocking
-        max-buffer-size: 4m
     security_opt:
       - no-new-privileges:true
     environment:

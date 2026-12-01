@@ -8,18 +8,10 @@ import { SqsModule } from '../../core/sqs/sqs.module';
 import { RedisModule } from '../../core/redis/redis.module';
 import { HasherModule } from '../../core/hasher/hasher.module';
 import { DatabaseModule } from '../../core/database/database.module';
-import { PrometheusModule } from '../../core/prometheus/prometheus.module';
 
 @Module({
   providers: [FilesService],
   controllers: [FilesController],
-  imports: [
-    DatabaseModule,
-    RedisModule,
-    S3Module,
-    SqsModule,
-    HasherModule,
-    PrometheusModule,
-  ],
+  imports: [DatabaseModule, RedisModule, S3Module, SqsModule, HasherModule],
 })
 export class FilesModule {}

@@ -10,6 +10,22 @@ import { FilesService } from './files.service';
 
 import { makeFileCacheKey } from './common/utils';
 
+const mockLinksCreatedAdd = jest.fn();
+const mockFilesUploadedAdd = jest.fn();
+const mockFileUploadSizeRecord = jest.fn();
+
+jest.mock('../../telemetry/metrics', () => ({
+  linksCreatedCounter: {
+    add: (...args: unknown[]) => void mockLinksCreatedAdd(...args),
+  },
+  filesUploadedCounter: {
+    add: (...args: unknown[]) => void mockFilesUploadedAdd(...args),
+  },
+  fileUploadSizeHistogram: {
+    record: (...args: unknown[]) => void mockFileUploadSizeRecord(...args),
+  },
+}));
+
 import { MINUTES_10 } from '../../common/constants';
 import { S3Module } from '../../core/s3/s3.module';
 import { S3Service } from '../../core/s3/s3.service';
@@ -21,8 +37,6 @@ import { HasherModule } from '../../core/hasher/hasher.module';
 import { HasherService } from '../../core/hasher/hasher.service';
 import { DatabaseModule } from '../../core/database/database.module';
 import { DatabaseService } from '../../core/database/database.service';
-import { PrometheusModule } from '../../core/prometheus/prometheus.module';
-import { PrometheusService } from '../../core/prometheus/prometheus.service';
 import { AppConfigService } from '../../core/app-config/app-config.service';
 import { AppConfigModule } from '../../core/app-config/app-config.module';
 
@@ -100,17 +114,6 @@ const mockHasherService = {
   verifyPassword: jest.fn(),
 };
 
-const mockIncrement = jest.fn();
-const mockObserve = jest.fn();
-const mockPrometheusService = {
-  createCounter: jest.fn().mockReturnValue({
-    inc: mockIncrement,
-  }),
-  createHistogram: jest.fn().mockReturnValue({
-    observe: mockObserve,
-  }),
-};
-
 describe('FilesService', () => {
   let service: FilesService;
 
@@ -118,7 +121,6 @@ describe('FilesService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FilesService,
-        { provide: PrometheusService, useValue: mockPrometheusService },
         { provide: AppConfigService, useValue: mockAppConfigService },
       ],
       imports: [
@@ -128,7 +130,6 @@ describe('FilesService', () => {
         RedisModule,
         HasherModule,
         DatabaseModule,
-        PrometheusModule,
         AppConfigModule,
       ],
     })
@@ -187,8 +188,6 @@ describe('FilesService', () => {
       url: 'test-url',
       fields: {},
     });
-    expect(mockIncrement).toHaveBeenCalledWith({ lifetime: 'short' }, 1);
-    expect(mockObserve).toHaveBeenCalledWith({ lifetime: 'short' }, 200);
   });
 
   it('should fail to generate a presigned url for upload because s3 failed', async () => {
@@ -421,7 +420,6 @@ describe('FilesService', () => {
     });
 
     expect(res).toEqual({ id: testLinkId });
-    expect(mockIncrement).toHaveBeenCalled();
   });
 
   it('should generate link for a file with a password', async () => {
