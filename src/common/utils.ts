@@ -91,10 +91,6 @@ class EnvConfig {
 
   @IsString()
   @IsNotEmpty()
-  METRICS_BEARER_TOKEN: string;
-
-  @IsString()
-  @IsNotEmpty()
   AWS_ACCESS_KEY: string;
 
   @IsString()

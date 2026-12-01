@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 
 import { v4 as uuid } from 'uuid';
-import { Counter, Histogram } from 'prom-client';
 
 import {
   ALLOWED_LIFETIMES_MS,
@@ -35,16 +34,17 @@ import { SqsService } from '../../core/sqs/sqs.service';
 import { RedisService } from '../../core/redis/redis.service';
 import { HasherService } from '../../core/hasher/hasher.service';
 import { DatabaseService } from '../../core/database/database.service';
-import { PrometheusService } from '../../core/prometheus/prometheus.service';
 import { AppConfigService } from '../../core/app-config/app-config.service';
+
+import {
+  linksCreatedCounter,
+  filesUploadedCounter,
+  fileUploadSizeHistogram,
+} from '../../telemetry/metrics';
 
 @Injectable()
 export class FilesService {
   private readonly logger = new Logger(FilesService.name);
-
-  private readonly filesUploaderCounter: Counter;
-  private readonly linksCreatedCounter: Counter;
-  private readonly fileSizeHistogram: Histogram;
 
   constructor(
     private readonly s3Service: S3Service,
@@ -53,26 +53,7 @@ export class FilesService {
     private readonly configService: AppConfigService,
     private readonly hasherService: HasherService,
     private readonly databaseService: DatabaseService,
-    private readonly prometheusService: PrometheusService,
-  ) {
-    this.filesUploaderCounter = this.prometheusService.createCounter(
-      'files_uploaded_total',
-      'Total number of files uploaded',
-      ['lifetime'],
-    );
-
-    this.fileSizeHistogram = this.prometheusService.createHistogram(
-      'file_size_bytes',
-      'Size of files uploaded',
-      ['lifetime'],
-      [1024, 1024 * 1024, 1024 * 1024 * 1024],
-    );
-
-    this.linksCreatedCounter = this.prometheusService.createCounter(
-      'links_created_total',
-      'Total number of links created',
-    );
-  }
+  ) {}
 
   async generateUploadUrl(
     dto: UploadFileDto,
@@ -160,11 +141,13 @@ export class FilesService {
         },
       });
 
-      this.filesUploaderCounter.inc({ lifetime: dto.lifetime }, 1);
-      this.fileSizeHistogram.observe(
-        { lifetime: dto.lifetime },
-        dto.fileSizeBytes,
-      );
+      filesUploadedCounter.add(1, {
+        lifetime: dto.lifetime,
+        contentType: dto.contentType,
+      });
+      fileUploadSizeHistogram.record(dto.fileSizeBytes, {
+        lifetime: dto.lifetime,
+      });
     }
 
     return { type: UploadResponseType.PresignedPost, ...data };
@@ -248,6 +231,14 @@ export class FilesService {
 
       fileId = file.id;
     }
+
+    filesUploadedCounter.add(1, {
+      lifetime: dto.lifetime,
+      contentType: dto.contentType,
+    });
+    fileUploadSizeHistogram.record(dto.fileSizeBytes, {
+      lifetime: dto.lifetime,
+    });
 
     return { type: UploadResponseType.Multipart, fileId, key, uploadId };
   }
@@ -586,7 +577,7 @@ export class FilesService {
       },
     });
 
-    this.linksCreatedCounter.inc(1);
+    linksCreatedCounter.add(1, { contentType: file.contentType });
 
     return { id: link.id, shareId: link.shareId };
   }

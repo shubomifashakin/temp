@@ -12,7 +12,6 @@ import { SqsModule } from '../../core/sqs/sqs.module';
 import { RedisModule } from '../../core/redis/redis.module';
 import { HasherModule } from '../../core/hasher/hasher.module';
 import { DatabaseModule } from '../../core/database/database.module';
-import { PrometheusModule } from '../../core/prometheus/prometheus.module';
 import { AppConfigModule } from '../../core/app-config/app-config.module';
 import { AppConfigService } from '../../core/app-config/app-config.service';
 
@@ -89,7 +88,6 @@ describe('FilesController', () => {
         SqsModule,
         HasherModule,
         AppConfigModule,
-        PrometheusModule,
         JwtModule,
       ],
     })

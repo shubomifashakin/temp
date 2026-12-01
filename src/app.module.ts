@@ -4,7 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { Module } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { AuthModule } from './modules/auth/auth.module';
@@ -12,7 +12,6 @@ import { UsersModule } from './modules/users/users.module';
 import { FilesModule } from './modules/files/files.module';
 import { LinksModule } from './modules/links/links.module';
 import { HealthModule } from './modules/health/health.module';
-import { MetricsModule } from './modules/metrics/metrics.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
@@ -25,12 +24,10 @@ import { LoggerModule } from './core/logger/logger.module';
 import { RedisService } from './core/redis/redis.service';
 import { HasherModule } from './core/hasher/hasher.module';
 import { DatabaseModule } from './core/database/database.module';
-import { PrometheusModule } from './core/prometheus/prometheus.module';
 import { AppConfigModule } from './core/app-config/app-config.module';
 import { AppConfigService } from './core/app-config/app-config.service';
 
 import { validateConfig } from './common/utils';
-import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
 
 @Module({
   imports: [
@@ -113,8 +110,6 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
     S3Module,
     AuthModule,
     SchedulerModule,
-    PrometheusModule,
-    MetricsModule,
     HealthModule,
     UsersModule,
     WebhooksModule,
@@ -122,9 +117,6 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
     SubscriptionsModule,
   ],
   controllers: [],
-  providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
-  ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
