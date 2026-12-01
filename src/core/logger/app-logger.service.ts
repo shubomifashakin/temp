@@ -49,10 +49,6 @@ export class AppLogger implements LoggerService {
     this.logger = createLogger({
       levels,
       level: logLevel in levels ? logLevel : 'info',
-      defaultMeta: {
-        service: this.configService.ServiceName.data ?? 'temp-api',
-        environment,
-      },
       format: format.combine(
         format.timestamp(),
         environment === 'production'
