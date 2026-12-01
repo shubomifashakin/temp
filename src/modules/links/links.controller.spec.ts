@@ -9,7 +9,6 @@ import { RedisModule } from '../../core/redis/redis.module';
 import { S3Module } from '../../core/s3/s3.module';
 import { SqsModule } from '../../core/sqs/sqs.module';
 import { HasherModule } from '../../core/hasher/hasher.module';
-import { PrometheusModule } from '../../core/prometheus/prometheus.module';
 import { AppConfigModule } from '../../core/app-config/app-config.module';
 import { AppConfigService } from '../../core/app-config/app-config.service';
 
@@ -75,7 +74,6 @@ describe('LinksController', () => {
         SqsModule,
         HasherModule,
         AppConfigModule,
-        PrometheusModule,
         JwtModule,
       ],
     })

@@ -251,18 +251,6 @@ export class AppConfigService {
     }
   }
 
-  get MetricsBearerToken(): FnResult<string> {
-    try {
-      const token = this.configService.getOrThrow<string>(
-        'METRICS_BEARER_TOKEN',
-      );
-
-      return { success: true, data: token, error: null };
-    } catch (error) {
-      return { success: false, data: null, error: makeError(error) };
-    }
-  }
-
   get FilesWebhooksSecret(): FnResult<string> {
     try {
       const secret = this.configService.getOrThrow<string>(

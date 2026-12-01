@@ -3,21 +3,15 @@ import { Request } from 'express';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
-import { Module, RequestMethod } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-
-import { v4 as uuid } from 'uuid';
-
-import { LoggerModule } from 'nestjs-pino';
-import { IncomingMessage } from 'http';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { FilesModule } from './modules/files/files.module';
 import { LinksModule } from './modules/links/links.module';
 import { HealthModule } from './modules/health/health.module';
-import { MetricsModule } from './modules/metrics/metrics.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
@@ -26,15 +20,14 @@ import { S3Module } from './core/s3/s3.module';
 import { SqsModule } from './core/sqs/sqs.module';
 import { RedisModule } from './core/redis/redis.module';
 import { PolarModule } from './core/polar/polar.module';
+import { LoggerModule } from './core/logger/logger.module';
 import { RedisService } from './core/redis/redis.service';
 import { HasherModule } from './core/hasher/hasher.module';
 import { DatabaseModule } from './core/database/database.module';
-import { PrometheusModule } from './core/prometheus/prometheus.module';
 import { AppConfigModule } from './core/app-config/app-config.module';
 import { AppConfigService } from './core/app-config/app-config.service';
 
 import { validateConfig } from './common/utils';
-import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
 
 @Module({
   imports: [
@@ -67,78 +60,6 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
         };
       },
       inject: [AppConfigService],
-    }),
-    LoggerModule.forRoot({
-      pinoHttp: {
-        messageKey: 'message',
-        mixin(_context, level, logger) {
-          return { level_label: logger.levels.labels[level] };
-        },
-        errorKey: 'error',
-        level: process.env.LOG_LEVEL! || 'info',
-        base: {
-          service: process.env.SERVICE_NAME! || 'temp-api',
-          environment: process.env.NODE_ENV,
-        },
-        timestamp: () => `,"time":"${new Date(Date.now()).toISOString()}"`,
-        ...(process.env.NODE_ENV !== 'production' && {
-          transport: {
-            targets: [{ target: 'pino-pretty' }],
-          },
-        }),
-        redact: {
-          paths: [
-            'req.headers.authorization',
-            'req.headers.x-api-key',
-            'res.headers.set-cookie',
-            'res.headers["set-cookie"]',
-            'token',
-            '**.token',
-            'accessToken',
-            '**.accessToken',
-            'refreshToken',
-            '**.refreshToken',
-            'req.body.secret',
-            'req.body.token',
-            'req.body.accessToken',
-            'req.body.refreshToken',
-            'req.headers.cookie',
-            'req.query.token',
-            'req.cookies',
-            'req.cookies.*',
-            'password',
-            '*.*.password',
-            '*.password',
-            'email',
-            '**.email',
-            '**[*].email',
-            '**[*].*email',
-            '**.password',
-            '**[*].password',
-            '**[*].*password',
-            'secret',
-            'apiKey',
-          ],
-          remove: true,
-        },
-        genReqId: (req: IncomingMessage) => {
-          const header = req.headers['x-request-id'];
-
-          return (
-            (req as Request).requestId ||
-            (Array.isArray(header) ? header[0] : header) ||
-            uuid()
-          );
-        },
-        autoLogging: {
-          ignore: (req) => ['/health', '/metrics'].includes(req.url ?? ''),
-        },
-      },
-      exclude: [
-        { path: '/health', method: RequestMethod.GET },
-        { path: '/metrics', method: RequestMethod.GET },
-      ],
-      assignResponse: false,
     }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRootAsync({
@@ -179,6 +100,7 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
       },
     }),
     AppConfigModule,
+    LoggerModule,
     RedisModule,
     DatabaseModule,
     SqsModule,
@@ -188,8 +110,6 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
     S3Module,
     AuthModule,
     SchedulerModule,
-    PrometheusModule,
-    MetricsModule,
     HealthModule,
     UsersModule,
     WebhooksModule,
@@ -197,9 +117,6 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
     SubscriptionsModule,
   ],
   controllers: [],
-  providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
-  ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
