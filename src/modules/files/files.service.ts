@@ -40,7 +40,7 @@ import {
   linksCreatedCounter,
   filesUploadedCounter,
   fileUploadSizeHistogram,
-} from '../../telemetry/metrics';
+} from '../../telemetry';
 
 @Injectable()
 export class FilesService {

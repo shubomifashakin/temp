@@ -29,6 +29,8 @@ const FAILED_RESULTS: ReadonlySet<ScanResult> = new Set([
   'config_error',
 ]);
 
+const METADATA_CLEANUP_BATCH_SIZE = 100;
+
 function markSpanFailed(span: Span, error: unknown) {
   const err = makeError(error);
 
@@ -75,21 +77,37 @@ export class SchedulerService implements OnModuleInit {
 
   @Cron('0 0 * * *', { name: 'metadata-cleanup', waitForCompletion: true })
   async handleMetadataCleanup() {
-    this.logger.log({ message: 'Starting metadata cleanup task' });
+    await tracer.startActiveSpan('metadata_cleanup.run', async (span) => {
+      try {
+        this.logger.log({ message: 'Starting metadata cleanup task' });
 
-    const files = await this.databaseService.file.deleteMany({
-      where: {
-        status: 'pending',
-        createdAt: {
-          lt: new Date(Date.now() - 24 * 60 * 60 * 1000),
-        },
-      },
-      limit: 100,
-    });
+        const files = await this.databaseService.file.deleteMany({
+          where: {
+            status: 'pending',
+            createdAt: {
+              lt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+            },
+          },
+          limit: METADATA_CLEANUP_BATCH_SIZE,
+        });
 
-    this.logger.log({
-      message: 'Metadata cleanup task completed',
-      filesDeleted: files.count,
+        this.logger.log({
+          message: 'Metadata cleanup task completed',
+          filesDeleted: files.count,
+        });
+
+        span.setAttribute('metadata_cleanup.files_deleted', files.count);
+        span.setAttribute(
+          'metadata_cleanup.limit_reached',
+          files.count >= METADATA_CLEANUP_BATCH_SIZE,
+        );
+      } catch (error: unknown) {
+        markSpanFailed(span, error);
+
+        throw error;
+      } finally {
+        span.end();
+      }
     });
   }
 
