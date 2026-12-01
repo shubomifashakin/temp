@@ -10,6 +10,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { v4 as uuid } from 'uuid';
 
 import { LoggerModule } from 'nestjs-pino';
+import { IncomingMessage } from 'http';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
@@ -120,11 +121,12 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
           ],
           remove: true,
         },
-        genReqId: (req: Request) => {
+        genReqId: (req: IncomingMessage) => {
+          const header = req.headers['x-request-id'];
+
           return (
-            req?.requestId ||
-            req.headers['x-request-id'] ||
-            req.headers['X-Request-Id'] ||
+            (req as Request).requestId ||
+            (Array.isArray(header) ? header[0] : header) ||
             uuid()
           );
         },

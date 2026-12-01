@@ -28,6 +28,7 @@ export class RedisService implements OnModuleDestroy, OnModuleInit {
       commandOptions: { timeout: 10000 },
       socket: { keepAliveInitialDelay: 5000 },
       maintNotifications: 'disabled',
+      disableOfflineQueue: true,
     });
   }
 
