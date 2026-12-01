@@ -2,6 +2,7 @@ import { Cron, Interval } from '@nestjs/schedule';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 
 import NodeClam from 'clamscan';
+import { Span, SpanStatusCode } from '@opentelemetry/api';
 
 import Stream from 'node:stream';
 
@@ -9,6 +10,32 @@ import { S3Service } from '../../core/s3/s3.service';
 import { SqsService } from '../../core/sqs/sqs.service';
 import { DatabaseService } from '../../core/database/database.service';
 import { AppConfigService } from '../../core/app-config/app-config.service';
+import { tracer } from '../../telemetry';
+import { makeError } from '../../common/utils';
+
+type ScanResult =
+  | 'clean'
+  | 'infected'
+  | 'scan_error'
+  | 's3_error'
+  | 'config_error'
+  | 'invalid_message'
+  | 'not_found'
+  | 'already_processed';
+
+const FAILED_RESULTS: ReadonlySet<ScanResult> = new Set([
+  'scan_error',
+  's3_error',
+  'config_error',
+]);
+
+function markSpanFailed(span: Span, error: unknown) {
+  const err = makeError(error);
+
+  span.recordException(err);
+
+  span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
+}
 
 @Injectable()
 export class SchedulerService implements OnModuleInit {
@@ -69,40 +96,103 @@ export class SchedulerService implements OnModuleInit {
   @Interval(5 * 60 * 1000)
   async handleFileScan() {
     if (this.isScanning) return;
-    this.logger.log({ message: 'Starting file scan task' });
 
-    const scanQueueUrl = this.configService.ScanQueueUrl.data;
-    if (!scanQueueUrl) {
-      this.logger.error({ message: 'SCAN_QUEUE_URL not set, skipping scan' });
-      return;
-    }
+    await tracer.startActiveSpan('file_scan.run', async (span) => {
+      try {
+        this.logger.log({ message: 'Starting file scan task' });
 
-    this.isScanning = true;
+        const scanQueueUrl = this.configService.ScanQueueUrl.data;
 
-    try {
-      const { success, data: messages } = await this.sqsService.receiveMessages(
-        { queueUrl: scanQueueUrl, maxMessages: 5 },
-      );
+        if (!scanQueueUrl) {
+          this.logger.error({
+            message: 'SCAN_QUEUE_URL not set, skipping scan',
+          });
 
-      if (!success || !messages?.length) {
-        this.logger.log({ message: 'No messages to process' });
-        return;
+          span.setStatus({
+            code: SpanStatusCode.ERROR,
+            message: 'SCAN_QUEUE_URL not set',
+          });
+
+          return;
+        }
+
+        this.isScanning = true;
+
+        const {
+          success,
+          data: messages,
+          error,
+        } = await this.sqsService.receiveMessages({
+          queueUrl: scanQueueUrl,
+          maxMessages: 5,
+        });
+
+        if (!success) {
+          this.logger.error({
+            message: 'Failed to receive messages from scan queue',
+            error,
+          });
+
+          markSpanFailed(span, error);
+
+          return;
+        }
+
+        if (!messages?.length) {
+          this.logger.log({ message: 'No messages to process' });
+
+          span.setAttribute('file_scan.batch.size', 0);
+
+          return;
+        }
+
+        span.setAttribute('file_scan.batch.size', messages.length);
+
+        this.logger.log({ message: `Scanning ${messages.length} files` });
+
+        for (const message of messages) {
+          await this.processMessage(message, scanQueueUrl);
+        }
+      } catch (error: unknown) {
+        markSpanFailed(span, error);
+
+        throw error;
+      } finally {
+        this.isScanning = false;
+        span.end();
       }
-
-      this.logger.log({ message: `Scanning ${messages.length} files` });
-
-      for (const message of messages) {
-        await this.processMessage(message, scanQueueUrl);
-      }
-    } finally {
-      this.isScanning = false;
-    }
+    });
   }
 
   private async processMessage(
     message: { body: string; receiptHandle: string },
     scanQueueUrl: string,
   ) {
+    await tracer.startActiveSpan('file_scan.process', async (span) => {
+      try {
+        const result = await this.scanMessage(message, scanQueueUrl, span);
+
+        span.setAttribute('file_scan.result', result);
+
+        if (FAILED_RESULTS.has(result)) {
+          span.setStatus({ code: SpanStatusCode.ERROR, message: result });
+        }
+      } catch (error: unknown) {
+        span.setAttribute('file_scan.result', 'unexpected_error');
+
+        markSpanFailed(span, error);
+        throw error;
+      } finally {
+        span.end();
+      }
+    });
+  }
+
+  private async scanMessage(
+    message: { body: string; receiptHandle: string },
+    scanQueueUrl: string,
+    span: Span,
+  ): Promise<ScanResult> {
     const s3Key = this.extractS3Key(message.body);
 
     if (!s3Key) {
@@ -116,8 +206,10 @@ export class SchedulerService implements OnModuleInit {
         receiptHandle: message.receiptHandle,
       });
 
-      return;
+      return 'invalid_message';
     }
+
+    span.setAttribute('aws.s3.key', s3Key);
 
     const file = await this.databaseService.file.findFirst({
       where: { s3Key },
@@ -134,7 +226,7 @@ export class SchedulerService implements OnModuleInit {
         receiptHandle: message.receiptHandle,
       });
 
-      return;
+      return 'not_found';
     }
 
     if (file.status !== 'pending') {
@@ -149,13 +241,14 @@ export class SchedulerService implements OnModuleInit {
         receiptHandle: message.receiptHandle,
       });
 
-      return;
+      return 'already_processed';
     }
 
     const bucket = this.configService.S3BucketName.data;
     if (!bucket) {
       this.logger.error({ message: 'S3_BUCKET_NAME not set' });
-      return;
+
+      return 'config_error';
     }
 
     const { data: stream, error } = await this.s3Service.getObjectStream({
@@ -170,12 +263,13 @@ export class SchedulerService implements OnModuleInit {
         error,
       });
 
-      return;
+      return 's3_error';
     }
 
     if (!stream) {
       this.logger.warn({ message: 'No stream exists for key', s3Key });
-      return;
+
+      return 's3_error';
     }
 
     let infected: boolean;
@@ -183,7 +277,7 @@ export class SchedulerService implements OnModuleInit {
       infected = await this.scanStream(stream);
     } catch (error: unknown) {
       this.logger.error({ message: 'ClamAV scan failed', s3Key, error });
-      return;
+      return 'scan_error';
     }
 
     if (infected) {
@@ -209,6 +303,8 @@ export class SchedulerService implements OnModuleInit {
       queueUrl: scanQueueUrl,
       receiptHandle: message.receiptHandle,
     });
+
+    return infected ? 'infected' : 'clean';
   }
 
   private extractS3Key(body: string): string | null {
@@ -223,11 +319,23 @@ export class SchedulerService implements OnModuleInit {
     }
   }
 
+  /** clamd is reached over a raw socket, which no auto-instrumentation covers. */
   private async scanStream(stream: NodeJS.ReadableStream): Promise<boolean> {
-    const { isInfected } = await this.clamscan.scanStream(
-      stream as Stream.Readable,
-    );
+    return tracer.startActiveSpan('clamav.scan', async (span) => {
+      try {
+        const { isInfected } = await this.clamscan.scanStream(
+          stream as Stream.Readable,
+        );
 
-    return isInfected;
+        span.setAttribute('clamav.infected', isInfected);
+
+        return isInfected;
+      } catch (error: unknown) {
+        markSpanFailed(span, error);
+        throw error;
+      } finally {
+        span.end();
+      }
+    });
   }
 }
