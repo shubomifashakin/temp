@@ -8,11 +8,10 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 
-import { Logger } from 'nestjs-pino';
-
 import cookieParser from 'cookie-parser';
 
 import { AppModule } from './app.module';
+import { AppLogger } from './core/logger/app-logger.service';
 import { PrismaClientKnownRequestFilterFilter } from './common/filters/prisma-client-known-request.filter';
 import { PrismaClientUnknownRequestFilterFilter } from './common/filters/prisma-client-unknown-request.filter';
 import { AppConfigService } from './core/app-config/app-config.service';
@@ -22,6 +21,8 @@ async function bootstrap() {
     rawBody: true,
     bufferLogs: true,
   });
+
+  app.useLogger(app.get(AppLogger));
 
   const configService = app.get(AppConfigService);
   app.enableCors({
@@ -45,8 +46,6 @@ async function bootstrap() {
     const documentFactory = () => SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api/docs', app, documentFactory);
   }
-
-  app.useLogger(app.get(Logger));
 
   app.use(cookieParser());
   app.set('trust proxy', 1);

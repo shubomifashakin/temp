@@ -2,8 +2,6 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 
 import { JwtService } from '@nestjs/jwt';
-import { Logger } from 'nestjs-pino';
-
 import cookieParser from 'cookie-parser';
 
 import { Test, TestingModule } from '@nestjs/testing';
@@ -56,8 +54,6 @@ describe('CliController (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(Logger)
-      .useValue(mockLogger)
       .overrideProvider(JwtService)
       .useValue(mockJwtService)
       .compile();
