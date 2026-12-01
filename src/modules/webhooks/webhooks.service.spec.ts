@@ -2,10 +2,12 @@ import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { WebhooksService } from './webhooks.service';
-import { RedisService } from '../../core/redis/redis.service';
-import { PolarService } from '../../core/polar/polar.service';
-import { DatabaseService } from '../../core/database/database.service';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import {
+  RedisService,
+  PolarService,
+  DatabaseService,
+  AppConfigService,
+} from '../../core';
 
 import { Order } from '@polar-sh/sdk/models/components/order';
 import { Subscription } from '@polar-sh/sdk/models/components/subscription';

@@ -6,12 +6,14 @@ import { Span, SpanStatusCode } from '@opentelemetry/api';
 
 import Stream from 'node:stream';
 
-import { S3Service } from '../../core/s3/s3.service';
-import { SqsService } from '../../core/sqs/sqs.service';
-import { DatabaseService } from '../../core/database/database.service';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import {
+  S3Service,
+  SqsService,
+  DatabaseService,
+  AppConfigService,
+} from '../../core';
 import { tracer } from '../../telemetry';
-import { makeError } from '../../common/utils';
+import { makeError } from '../../common';
 
 type ScanResult =
   | 'clean'

@@ -3,19 +3,21 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 
 import { LinksService } from './links.service';
-import { makePresignedUrlCacheKey } from '../files/common/utils';
+import { makePresignedUrlCacheKey } from '../files';
 
-import { S3Service } from '../../core/s3/s3.service';
-import { RedisService } from '../../core/redis/redis.service';
-import { HasherService } from '../../core/hasher/hasher.service';
-import { DatabaseService } from '../../core/database/database.service';
-import { S3Module } from '../../core/s3/s3.module';
-import { SqsModule } from '../../core/sqs/sqs.module';
-import { RedisModule } from '../../core/redis/redis.module';
-import { HasherModule } from '../../core/hasher/hasher.module';
-import { DatabaseModule } from '../../core/database/database.module';
-import { AppConfigModule } from '../../core/app-config/app-config.module';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import {
+  S3Service,
+  RedisService,
+  HasherService,
+  DatabaseService,
+  S3Module,
+  SqsModule,
+  RedisModule,
+  HasherModule,
+  DatabaseModule,
+  AppConfigModule,
+  AppConfigService,
+} from '../../core';
 
 const mockDatabaseService = {
   file: {

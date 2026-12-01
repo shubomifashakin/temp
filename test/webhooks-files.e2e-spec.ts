@@ -16,11 +16,11 @@ import { AppModule } from '../src/app.module';
 
 import { ValidationError } from 'class-validator';
 
-import { S3Service } from '../src/core/s3/s3.service';
-import { SqsService } from '../src/core/sqs/sqs.service';
-import { DatabaseService } from '../src/core/database/database.service';
-import { PrismaClientKnownRequestFilterFilter } from '../src/common/filters/prisma-client-known-request.filter';
-import { PrismaClientUnknownRequestFilterFilter } from '../src/common/filters/prisma-client-unknown-request.filter';
+import { S3Service, SqsService, DatabaseService } from '../src/core';
+import {
+  PrismaClientKnownRequestFilter,
+  PrismaClientUnknownRequestFilter,
+} from '../src/common';
 import { createHmac } from 'node:crypto';
 
 const mockLogger = {
@@ -94,8 +94,8 @@ describe('FilesWebhooksController (e2e)', () => {
     );
 
     app.useGlobalFilters(
-      new PrismaClientKnownRequestFilterFilter(),
-      new PrismaClientUnknownRequestFilterFilter(),
+      new PrismaClientKnownRequestFilter(),
+      new PrismaClientUnknownRequestFilter(),
     );
 
     app.use(cookieParser());

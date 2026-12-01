@@ -6,7 +6,7 @@ import {
   CallHandler,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import { DatabaseService } from '../../core/database/database.service';
+import { DatabaseService } from '../../core';
 import { Request } from 'express';
 
 @Injectable()

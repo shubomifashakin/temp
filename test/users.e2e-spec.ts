@@ -14,11 +14,12 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import cookieParser from 'cookie-parser';
 import { ValidationError } from 'class-validator';
-import { DatabaseService } from '../src/core/database/database.service';
-import { PrismaClientKnownRequestFilterFilter } from '../src/common/filters/prisma-client-known-request.filter';
-import { PrismaClientUnknownRequestFilterFilter } from '../src/common/filters/prisma-client-unknown-request.filter';
-import { RedisService } from '../src/core/redis/redis.service';
-import { makeUserKey } from '../src/common/utils';
+import { DatabaseService, RedisService } from '../src/core';
+import {
+  PrismaClientKnownRequestFilter,
+  PrismaClientUnknownRequestFilter,
+  makeUserKey,
+} from '../src/common';
 
 const mockLogger = {
   error: jest.fn(),
@@ -79,8 +80,8 @@ describe('UsersController (e2e)', () => {
     );
 
     app.useGlobalFilters(
-      new PrismaClientKnownRequestFilterFilter(),
-      new PrismaClientUnknownRequestFilterFilter(),
+      new PrismaClientKnownRequestFilter(),
+      new PrismaClientUnknownRequestFilter(),
     );
 
     await app.init();

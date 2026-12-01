@@ -5,21 +5,19 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import { AppConfigService, RedisService, DatabaseService } from '../../core';
 
 import { v4 as uuid } from 'uuid';
 
-import { RedisService } from '../../core/redis/redis.service';
-import { DatabaseService } from '../../core/database/database.service';
-
-import { makeBlacklistedKey, makeOauthStateKey } from '../../common/utils';
 import {
+  makeBlacklistedKey,
+  makeOauthStateKey,
   DEFAULT_JWT_ALG,
   MESSAGES,
   MINUTES_5,
   TOKEN,
-} from '../../common/constants';
-import { makeError } from '../../common/utils';
+  makeError,
+} from '../../common';
 
 import { FnResult } from '../../types/common.types';
 

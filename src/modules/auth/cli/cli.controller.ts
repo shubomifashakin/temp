@@ -18,7 +18,7 @@ import {
 } from '@nestjs/swagger';
 
 import { CliService } from './cli.service';
-import { AuthGuard } from '../../../common/guards/auth.guard';
+import { AuthGuard } from '../../../common';
 
 import { CliAuthInitResponse } from './dto/init-response.dto';
 import { CliGetTokenResponseDto } from './dto/get-token-response.dto';

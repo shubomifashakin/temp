@@ -7,10 +7,12 @@ import { SubscriptionsController } from './subscriptions.controller';
 
 import { SubscriptionsService } from './subscriptions.service';
 
-import { RedisModule } from '../../core/redis/redis.module';
-import { DatabaseModule } from '../../core/database/database.module';
-import { AppConfigModule } from '../../core/app-config/app-config.module';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import {
+  RedisModule,
+  DatabaseModule,
+  AppConfigModule,
+  AppConfigService,
+} from '../../core';
 
 const mockLogger = {
   log: jest.fn(),

@@ -9,14 +9,16 @@ import {
 
 import { AuthService } from './auth.service';
 
-import { RedisModule } from '../../core/redis/redis.module';
-import { RedisService } from '../../core/redis/redis.service';
-import { DatabaseService } from '../../core/database/database.service';
-import { DatabaseModule } from '../../core/database/database.module';
+import {
+  RedisModule,
+  RedisService,
+  DatabaseService,
+  DatabaseModule,
+  AppConfigService,
+  AppConfigModule,
+} from '../../core';
 
-import { makeOauthStateKey } from '../../common/utils';
-import { AppConfigService } from '../../core/app-config/app-config.service';
-import { AppConfigModule } from '../../core/app-config/app-config.module';
+import { makeOauthStateKey } from '../../common';
 
 const mockRedisService = {
   set: jest.fn(),

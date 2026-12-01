@@ -10,7 +10,7 @@ import {
   UnauthorizedException,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { AppConfigService } from '../../../../core/app-config/app-config.service';
+import { AppConfigService } from '../../../../core';
 
 import { Observable } from 'rxjs';
 

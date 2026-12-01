@@ -3,8 +3,7 @@ import { Module } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
 
-import { RedisModule } from '../../core/redis/redis.module';
-import { DatabaseModule } from '../../core/database/database.module';
+import { RedisModule, DatabaseModule } from '../../core';
 
 @Module({
   providers: [UsersService],
