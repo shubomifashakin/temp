@@ -8,7 +8,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 
-import { PolarService } from '../../../../core/polar/polar.service';
+import { PolarService } from '../../../../core';
 
 @Injectable()
 export class PolarWebhookGuard implements CanActivate {

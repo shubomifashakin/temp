@@ -2,10 +2,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import { UsersService } from './users.service';
 
-import { RedisModule } from '../../core/redis/redis.module';
-import { RedisService } from '../../core/redis/redis.service';
-import { DatabaseService } from '../../core/database/database.service';
-import { DatabaseModule } from '../../core/database/database.module';
+import {
+  RedisModule,
+  RedisService,
+  DatabaseService,
+  DatabaseModule,
+} from '../../core';
 
 const mockDatabaseService = {
   user: {

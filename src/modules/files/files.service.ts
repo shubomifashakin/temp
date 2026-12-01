@@ -28,13 +28,15 @@ import {
   MultipartInitiatedResponseDto,
 } from './dtos/upload-file-response.dto';
 
-import { MINUTES_10 } from '../../common/constants';
-import { S3Service } from '../../core/s3/s3.service';
-import { SqsService } from '../../core/sqs/sqs.service';
-import { RedisService } from '../../core/redis/redis.service';
-import { HasherService } from '../../core/hasher/hasher.service';
-import { DatabaseService } from '../../core/database/database.service';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import { MINUTES_10 } from '../../common';
+import {
+  S3Service,
+  SqsService,
+  RedisService,
+  HasherService,
+  DatabaseService,
+  AppConfigService,
+} from '../../core';
 
 import {
   linksCreatedCounter,

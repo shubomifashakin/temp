@@ -8,12 +8,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 
-import { RedisModule } from '../../core/redis/redis.module';
-import { DatabaseModule } from '../../core/database/database.module';
-import { AppConfigModule } from '../../core/app-config/app-config.module';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import {
+  RedisModule,
+  DatabaseModule,
+  AppConfigModule,
+  AppConfigService,
+} from '../../core';
 
-import { TOKEN } from '../../common/constants';
+import { TOKEN } from '../../common';
 
 const mockResponse = {
   cookie: jest.fn(),

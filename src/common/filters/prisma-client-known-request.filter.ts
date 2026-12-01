@@ -5,8 +5,8 @@ import { ArgumentsHost, Catch, ExceptionFilter, Logger } from '@nestjs/common';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 @Catch(PrismaClientKnownRequestError)
-export class PrismaClientKnownRequestFilterFilter implements ExceptionFilter {
-  logger = new Logger(PrismaClientKnownRequestFilterFilter.name);
+export class PrismaClientKnownRequestFilter implements ExceptionFilter {
+  logger = new Logger(PrismaClientKnownRequestFilter.name);
 
   catch(exception: PrismaClientKnownRequestError, host: ArgumentsHost) {
     if (host.getType() === 'http') {

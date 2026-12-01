@@ -16,9 +16,8 @@ import { AppModule } from '../src/app.module';
 
 import { ValidationError } from 'class-validator';
 
-import { makeOauthStateKey } from '../src/common/utils';
-import { RedisService } from '../src/core/redis/redis.service';
-import { DatabaseService } from '../src/core/database/database.service';
+import { makeOauthStateKey } from '../src/common';
+import { RedisService, DatabaseService } from '../src/core';
 
 const mockLogger = {
   error: jest.fn(),

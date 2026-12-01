@@ -25,9 +25,8 @@ import { UsersService } from './users.service';
 import { UserInfo } from './dtos/user.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
 
-import { TOKEN } from '../../common/constants';
-import { AuthGuard } from '../../common/guards/auth.guard';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import { TOKEN, AuthGuard } from '../../common';
+import { AppConfigService } from '../../core';
 
 @UseGuards(AuthGuard)
 @ApiCookieAuth('access_token')

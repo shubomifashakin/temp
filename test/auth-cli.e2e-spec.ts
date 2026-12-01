@@ -17,10 +17,9 @@ import { AppModule } from '../src/app.module';
 
 import { ValidationError } from 'class-validator';
 
-import { RedisService } from '../src/core/redis/redis.service';
-import { DatabaseService } from '../src/core/database/database.service';
+import { RedisService, DatabaseService } from '../src/core';
 import { createHash } from 'node:crypto';
-import { makeCliAuthCodeKey } from '../src/modules/auth/cli/common/utils';
+import { makeCliAuthCodeKey } from '../src/modules';
 
 const mockLogger = {
   error: jest.fn(),

@@ -3,11 +3,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { UserInfo } from './dtos/user.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
 
-import { RedisService } from '../../core/redis/redis.service';
-import { DatabaseService } from '../../core/database/database.service';
+import { RedisService, DatabaseService } from '../../core';
 
-import { makeUserKey } from '../../common/utils';
-import { MINUTES_10 } from '../../common/constants';
+import { makeUserKey, MINUTES_10 } from '../../common';
 
 @Injectable()
 export class UsersService {

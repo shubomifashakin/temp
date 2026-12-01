@@ -3,8 +3,7 @@ import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
 import { LinksService } from './links.service';
-import { LinkDetailsDto } from '../files/dtos/link-details.dto';
-import { GetLinkFileDto } from '../files/dtos/get-link-file.dto';
+import { LinkDetailsDto, GetLinkFileDto } from '../files';
 import { GetLinkFileResponse } from './dtos/get-link-file-response.dto';
 
 @Controller('links')

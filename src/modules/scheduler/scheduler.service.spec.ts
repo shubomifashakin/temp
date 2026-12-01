@@ -6,10 +6,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import { SchedulerService } from './scheduler.service';
 
-import { S3Service } from '../../core/s3/s3.service';
-import { SqsService } from '../../core/sqs/sqs.service';
-import { DatabaseService } from '../../core/database/database.service';
-import { AppConfigService } from '../../core/app-config/app-config.service';
+import {
+  S3Service,
+  SqsService,
+  DatabaseService,
+  AppConfigService,
+} from '../../core';
 
 const mockScanStream = jest.fn();
 

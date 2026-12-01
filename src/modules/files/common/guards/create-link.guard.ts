@@ -7,7 +7,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { DatabaseService } from '../../../../core/database/database.service';
+import { DatabaseService } from '../../../../core';
 
 @Injectable()
 export class CreateLinkGuard {

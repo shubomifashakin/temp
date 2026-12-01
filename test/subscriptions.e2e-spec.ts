@@ -17,9 +17,7 @@ import { AppModule } from '../src/app.module';
 
 import { ValidationError } from 'class-validator';
 
-import { DatabaseService } from '../src/core/database/database.service';
-import { PolarService } from '../src/core/polar/polar.service';
-import { RedisService } from '../src/core/redis/redis.service';
+import { DatabaseService, PolarService, RedisService } from '../src/core';
 import { BillingInterval, Plan } from '../generated/prisma/enums';
 
 const mockLogger = {

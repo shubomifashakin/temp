@@ -1,9 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SchedulerService } from './scheduler.service';
 
-import { S3Module } from '../../core/s3/s3.module';
-import { SqsModule } from '../../core/sqs/sqs.module';
-import { DatabaseModule } from '../../core/database/database.module';
+import { S3Module, SqsModule, DatabaseModule } from '../../core';
 
 @Module({
   providers: [SchedulerService],

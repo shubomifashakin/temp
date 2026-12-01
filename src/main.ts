@@ -12,11 +12,12 @@ import {
 import cookieParser from 'cookie-parser';
 
 import { AppModule } from './app.module';
-import { AppLogger } from './core/logger/app-logger.service';
-import { PrismaClientKnownRequestFilterFilter } from './common/filters/prisma-client-known-request.filter';
-import { PrismaClientUnknownRequestFilterFilter } from './common/filters/prisma-client-unknown-request.filter';
-import { AppConfigService } from './core/app-config/app-config.service';
-import { makeError } from './common/utils';
+import { AppLogger, AppConfigService } from './core';
+import {
+  PrismaClientKnownRequestFilter,
+  PrismaClientUnknownRequestFilter,
+  makeError,
+} from './common';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -78,8 +79,8 @@ async function bootstrap() {
   );
 
   app.useGlobalFilters(
-    new PrismaClientKnownRequestFilterFilter(),
-    new PrismaClientUnknownRequestFilterFilter(),
+    new PrismaClientKnownRequestFilter(),
+    new PrismaClientUnknownRequestFilter(),
   );
 
   const shutdown = (signal: NodeJS.Signals) => {
