@@ -46,6 +46,8 @@ services:
   temp:
     image: 545plea/temp:latest
     container_name: temp
+    labels:
+      alloy.logs: "drop" # app ships logs via OTLP
     mem_limit: 512m
     security_opt:
       - no-new-privileges:true
