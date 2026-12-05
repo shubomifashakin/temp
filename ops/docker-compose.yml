@@ -3,7 +3,7 @@ services:
     container_name: temp_postgres
     image: postgres:18.1
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     volumes:
       - postgres_18_data_temp:/var/lib/postgresql
       - ./postgres.conf:/etc/postgresql/postgresql.conf
@@ -30,7 +30,7 @@ services:
     image: redis:8.4
     mem_limit: 256m
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     volumes:
       - redis_data_temp:/data
       - ./redis.conf:/etc/redis/redis.conf
@@ -50,7 +50,7 @@ services:
       alloy.logs: "drop" # app ships logs via OTLP
     mem_limit: 512m
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     read_only: true
     tmpfs:
       - /tmp
@@ -86,7 +86,7 @@ services:
     image: clamav/clamav:1.5-debian
     mem_limit: 2g
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     environment:
       - CLAMD_CONF_MaxFileSize=0
       - CLAMD_CONF_StreamMaxLength=0
