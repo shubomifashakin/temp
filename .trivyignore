@@ -1,7 +1,7 @@
 # effect ReDoS (Schema.TemplateLiteral), pulled in only by the Prisma CLI
 # (prisma -> @prisma/config, which pins effect@3.20.0). Dev-only, not shipped.
 # Remove once @prisma/config depends on effect >= 3.22.1.
-CVE-2026-121707
+CVE-2026-121707 exp:2027-03-01
 
 # node-tar 7.5.22 bundled inside npm in the node:24-slim base image
 # (/usr/local/lib/node_modules/npm). The app has no tar dependency and the
@@ -26,3 +26,4 @@ CVE-2026-140249 exp:2027-03-01
 CVE-2026-140250 exp:2027-03-01
 CVE-2026-140251 exp:2027-03-01
 CVE-2026-140252 exp:2027-03-01
+CVE-2026-140229 exp:2027-03-01
