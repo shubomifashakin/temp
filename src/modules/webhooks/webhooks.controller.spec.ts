@@ -75,20 +75,6 @@ describe('WebhooksController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('should handle file:validated event', async () => {
-    mockWebhooksService.handleFileEvents.mockResolvedValue({
-      message: 'success',
-    });
-
-    await controller.handleFileEvent({
-      data: { key: 'test-key', infected: true },
-      type: 'file:validated',
-      timestamp: new Date(),
-    });
-
-    expect(mockWebhooksService.handleFileEvents).toHaveBeenCalled();
-  });
-
   it('should handle file:deleted event', async () => {
     mockWebhooksService.handleFileEvents.mockResolvedValue({
       message: 'success',

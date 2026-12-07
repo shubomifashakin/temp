@@ -6,3 +6,4 @@ export * from './polar';
 export * from './redis';
 export * from './s3';
 export * from './sqs';
+export * from './mailer';

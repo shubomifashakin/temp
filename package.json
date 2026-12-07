@@ -56,9 +56,11 @@
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.2",
+    "file-type": "^22.3.0",
     "pg": "^8.23.1",
     "redis": "^6.4.0",
     "reflect-metadata": "^0.2.2",
+    "resend": "^6.42.0",
     "rxjs": "^7.8.1",
     "uuid": "^14.0.3",
     "winston": "^3.19.0"

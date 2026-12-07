@@ -12,6 +12,18 @@ import { makeError } from '../../common/utils';
 import { FnResult } from '../../types/common.types';
 import { AppConfigService } from '../app-config/app-config.service';
 
+// KEYS[1] strikes, KEYS[2] block; ARGV window, threshold, block seconds
+const RECORD_STRIKE_SCRIPT = `
+local strikes = redis.call('INCR', KEYS[1])
+if strikes == 1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+if strikes == tonumber(ARGV[2]) then
+  redis.call('SET', KEYS[2], '1', 'EX', ARGV[3])
+end
+return strikes
+`;
+
 @Injectable()
 export class RedisService implements OnModuleDestroy, OnModuleInit {
   private readonly client: RedisClientType;
@@ -55,6 +67,49 @@ export class RedisService implements OnModuleDestroy, OnModuleInit {
         data: result ? (JSON.parse(result) as T) : null,
         error: null,
       };
+    } catch (error) {
+      return { success: false, data: null, error: makeError(error) };
+    }
+  }
+
+  async recordStrike({
+    strikesKey,
+    blockKey,
+    windowSeconds,
+    threshold,
+    blockSeconds,
+  }: {
+    strikesKey: string;
+    blockKey: string;
+    windowSeconds: number;
+    threshold: number;
+    blockSeconds: number;
+  }): Promise<FnResult<{ strikes: number; justBlocked: boolean }>> {
+    try {
+      const strikes = (await this.client.eval(RECORD_STRIKE_SCRIPT, {
+        keys: [strikesKey, blockKey],
+        arguments: [
+          String(windowSeconds),
+          String(threshold),
+          String(blockSeconds),
+        ],
+      })) as number;
+
+      return {
+        success: true,
+        data: { strikes, justBlocked: strikes === threshold },
+        error: null,
+      };
+    } catch (error) {
+      return { success: false, data: null, error: makeError(error) };
+    }
+  }
+
+  async exists(key: string): Promise<FnResult<boolean>> {
+    try {
+      const count = await this.client.exists(key);
+
+      return { success: true, data: count > 0, error: null };
     } catch (error) {
       return { success: false, data: null, error: makeError(error) };
     }

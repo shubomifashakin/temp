@@ -614,11 +614,6 @@ describe('FilesController (e2e)', () => {
         userId: userId.id,
       });
 
-      mockSqsService.pushMessage.mockResolvedValue({
-        success: true,
-        error: null,
-      });
-
       const response = await request(app.getHttpServer())
         .delete(`/files/${fileId.id}`)
         .set('Cookie', ['access_token=test-token']);
@@ -634,6 +629,15 @@ describe('FilesController (e2e)', () => {
       });
 
       expect(file).toBeNull();
+
+      const outboxEvent = await databaseService.outboxEvent.findFirst({
+        where: {
+          type: 'file_deleted',
+          payload: { equals: { s3Key: 'test-file' } },
+        },
+      });
+
+      expect(outboxEvent).not.toBeNull();
     });
 
     it('should not delete the file if the file does not exist', async () => {
@@ -659,51 +663,6 @@ describe('FilesController (e2e)', () => {
         .set('Cookie', ['access_token=test-token']);
 
       expect(response.status).toBe(404);
-    });
-
-    it('should not delete the file since sqs failed', async () => {
-      const userId = await databaseService.user.create({
-        data: {
-          email: testEmail,
-          name: 'Test User',
-        },
-        select: {
-          id: true,
-        },
-      });
-
-      const fileId = await databaseService.file.create({
-        data: {
-          description: 'Test File',
-          s3Key: 'test-file',
-          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
-          size: 1024,
-          userId: userId.id,
-          status: 'pending',
-          name: 'Test File',
-          contentType: 'text/plain',
-        },
-        select: {
-          id: true,
-        },
-      });
-
-      mockJwtService.verifyAsync.mockResolvedValue({
-        jti: 'test-jti',
-        userId: userId.id,
-      });
-
-      mockSqsService.pushMessage.mockResolvedValue({
-        success: false,
-        error: new Error('SQS Failed error'),
-      });
-
-      const response = await request(app.getHttpServer())
-        .delete(`/files/${fileId.id}`)
-        .set('Cookie', ['access_token=test-token']);
-
-      expect(response.status).toBe(500);
-      expect(response.body).toHaveProperty('message');
     });
   });
 
