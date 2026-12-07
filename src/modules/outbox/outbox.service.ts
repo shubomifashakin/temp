@@ -3,9 +3,15 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { makeError } from '../../common';
 import { tracer, markSpanFailed } from '../../telemetry';
-import { SqsService, DatabaseService, AppConfigService } from '../../core';
+import {
+  SqsService,
+  MailerService,
+  DatabaseService,
+  AppConfigService,
+  uploadsBlockedEmail,
+} from '../../core';
 
-import { ClaimedOutboxEvent } from './outbox.types';
+import { ClaimedOutboxEvent, MailPayload } from './outbox.types';
 
 const DISPATCH_INTERVAL_MS = 30 * 60 * 1000;
 
@@ -37,6 +43,7 @@ export class OutboxService {
     private readonly sqsService: SqsService,
     private readonly configService: AppConfigService,
     private readonly databaseService: DatabaseService,
+    private readonly mailerService: MailerService,
   ) {}
 
   @Cron(CronExpression.EVERY_2_HOURS, {
@@ -190,6 +197,9 @@ export class OutboxService {
           'FILE_DELETION_QUEUE_URL',
         );
 
+      case 'mail':
+        return this.sendMail(event);
+
       default:
         throw new Error(`Unknown outbox event type: ${event.type as string}`);
     }
@@ -213,6 +223,43 @@ export class OutboxService {
     const { success, error } = await this.sqsService.pushMessage({
       queueUrl,
       message: { s3Key },
+    });
+
+    if (!success) throw error;
+  }
+
+  private async sendMail(event: ClaimedOutboxEvent) {
+    const payload = event.payload as Partial<MailPayload> | null;
+
+    if (
+      payload?.template !== 'uploads_blocked' ||
+      typeof payload.userId !== 'string' ||
+      typeof payload.blockedUntil !== 'string'
+    ) {
+      throw new Error('Invalid mail payload');
+    }
+
+    const sender = this.configService.MailerFrom;
+    if (!sender.success) throw sender.error;
+
+    const user = await this.databaseService.user.findUnique({
+      where: { id: payload.userId },
+      select: { email: true, name: true },
+    });
+
+    if (!user) return;
+
+    const { subject, html } = uploadsBlockedEmail({
+      name: user.name,
+      blockedUntil: new Date(payload.blockedUntil),
+    });
+
+    const { success, error } = await this.mailerService.sendMail({
+      sender: sender.data,
+      receiver: user.email,
+      subject,
+      html,
+      idempotencyKey: event.id,
     });
 
     if (!success) throw error;

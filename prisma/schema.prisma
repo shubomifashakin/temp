@@ -199,6 +199,7 @@ model OutboxEvent {
 enum OutboxEventType {
   file_infected
   file_deleted
+  mail
 }
 
 enum SubscriptionProvider {

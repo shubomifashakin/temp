@@ -1,6 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsInt, IsString, Min, Max, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsInt,
+  IsString,
+  Min,
+  Max,
+  ValidateNested,
+} from 'class-validator';
 
 class PartDto {
   @ApiProperty({ example: 1 })

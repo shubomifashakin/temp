@@ -4,7 +4,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import { OutboxService, backoffSeconds } from './outbox.service';
 
-import { SqsService, DatabaseService, AppConfigService } from '../../core';
+import {
+  SqsService,
+  MailerService,
+  DatabaseService,
+  AppConfigService,
+} from '../../core';
 
 const mockDatabaseService = {
   $queryRaw: jest.fn(),
@@ -12,13 +17,25 @@ const mockDatabaseService = {
     update: jest.fn(),
     deleteMany: jest.fn(),
   },
+  user: {
+    findUnique: jest.fn(),
+  },
 };
 
 const mockSqsService = {
   pushMessage: jest.fn(),
 };
 
+const mockMailerService = {
+  sendMail: jest.fn(),
+};
+
 const mockAppConfigService = {
+  MailerFrom: {
+    data: 'Temp <notifications@temp.test>',
+    success: true,
+    error: null,
+  },
   InfectedFilesQueueUrl: {
     data: 'https://sqs.test/infected-queue',
     success: true,
@@ -49,6 +66,7 @@ describe('OutboxService', () => {
         { provide: AppConfigService, useValue: mockAppConfigService },
         { provide: DatabaseService, useValue: mockDatabaseService },
         { provide: SqsService, useValue: mockSqsService },
+        { provide: MailerService, useValue: mockMailerService },
       ],
     }).compile();
 
@@ -92,6 +110,44 @@ describe('OutboxService', () => {
     expect((data.availableAt as Date).getTime()).toBeGreaterThanOrEqual(
       before + backoffSeconds(3) * 1000,
     );
+  });
+
+  it('should send the uploads-blocked mail to the user, keyed by the event id', async () => {
+    mockDatabaseService.$queryRaw.mockResolvedValueOnce([
+      {
+        id: 'event-2',
+        type: 'mail',
+        payload: {
+          template: 'uploads_blocked',
+          userId: 'user-1',
+          blockedUntil: new Date().toISOString(),
+        },
+        attempts: 0,
+      },
+    ]);
+    mockDatabaseService.user.findUnique.mockResolvedValueOnce({
+      email: 'user@temp.test',
+      name: 'Ada',
+    });
+    mockMailerService.sendMail.mockResolvedValueOnce({
+      success: true,
+      error: null,
+      data: null,
+    });
+
+    await service.handleOutboxDispatch();
+
+    expect(mockMailerService.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        receiver: 'user@temp.test',
+        sender: mockAppConfigService.MailerFrom.data,
+        idempotencyKey: 'event-2',
+      }),
+    );
+    expect(mockDatabaseService.outboxEvent.update).toHaveBeenCalledWith({
+      where: { id: 'event-2' },
+      data: { processedAt: expect.any(Date), lastError: null },
+    });
   });
 
   it('should delete processed events older than 7 days', async () => {

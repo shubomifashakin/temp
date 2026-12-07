@@ -9,6 +9,7 @@ import { SchedulerService } from './scheduler.service';
 import {
   S3Service,
   SqsService,
+  RedisService,
   DatabaseService,
   AppConfigService,
 } from '../../core';
@@ -21,6 +22,14 @@ jest.mock('clamscan', () => {
     scanStream: mockScanStream,
   }));
 });
+
+const mockDetectMimeType = jest.fn();
+
+jest.mock('./file-type', () => ({
+  ...jest.requireActual<typeof import('./file-type')>('./file-type'),
+  detectMimeType: (bytes: Uint8Array) =>
+    mockDetectMimeType(bytes) as Promise<string | undefined>,
+}));
 
 const mockDatabaseService = {
   $transaction: jest.fn(),
@@ -36,6 +45,11 @@ const mockDatabaseService = {
 
 const mockS3Service = {
   getObjectStream: jest.fn(),
+  getObjectHead: jest.fn(),
+};
+
+const mockRedisService = {
+  recordStrike: jest.fn(),
 };
 
 const mockSqsService = {
@@ -86,6 +100,7 @@ describe('SchedulerService', () => {
         { provide: DatabaseService, useValue: mockDatabaseService },
         { provide: S3Service, useValue: mockS3Service },
         { provide: SqsService, useValue: mockSqsService },
+        { provide: RedisService, useValue: mockRedisService },
       ],
       imports: [ConfigModule.forRoot()],
     }).compile();
@@ -93,6 +108,23 @@ describe('SchedulerService', () => {
     service = module.get<SchedulerService>(SchedulerService);
 
     jest.clearAllMocks();
+
+    mockS3Service.getObjectHead.mockResolvedValue({
+      success: true,
+      data: new Uint8Array(),
+      error: null,
+    });
+    mockDetectMimeType.mockResolvedValue('image/png');
+    mockRedisService.recordStrike.mockResolvedValue({
+      success: true,
+      data: { strikes: 1, justBlocked: false },
+      error: null,
+    });
+    // the interactive transaction runs against the same mocks
+    mockDatabaseService.$transaction.mockImplementation(
+      (fn: (tx: typeof mockDatabaseService) => Promise<unknown>) =>
+        fn(mockDatabaseService),
+    );
   });
 
   it('should be defined', () => {
@@ -185,6 +217,7 @@ describe('SchedulerService', () => {
       mockDatabaseService.file.findFirst.mockResolvedValueOnce({
         s3Key: key,
         status: 'pending',
+        contentType: 'image/png',
       });
       mockS3Service.getObjectStream.mockResolvedValueOnce({
         success: true,
@@ -215,29 +248,26 @@ describe('SchedulerService', () => {
       mockDatabaseService.file.findFirst.mockResolvedValueOnce({
         s3Key: key,
         status: 'pending',
+        contentType: 'image/png',
       });
       mockS3Service.getObjectStream.mockResolvedValueOnce({
         success: true,
         data: createMockStream(),
       });
-      mockDatabaseService.file.deleteMany.mockReturnValueOnce('delete-op');
-      mockDatabaseService.outboxEvent.create.mockReturnValueOnce('outbox-op');
-      mockDatabaseService.$transaction.mockResolvedValueOnce([]);
       mockSqsService.deleteMessage.mockResolvedValue({ success: true });
       mockScanStream.mockResolvedValueOnce({ isInfected: true });
 
       await service.handleFileScan();
 
+      expect(mockDatabaseService.$transaction).toHaveBeenCalledTimes(1);
       expect(mockDatabaseService.file.deleteMany).toHaveBeenCalledWith({
         where: { s3Key: key },
       });
+      expect(mockDatabaseService.outboxEvent.create).toHaveBeenCalledTimes(1);
       expect(mockDatabaseService.outboxEvent.create).toHaveBeenCalledWith({
         data: { type: 'file_infected', payload: { s3Key: key } },
       });
-      expect(mockDatabaseService.$transaction).toHaveBeenCalledWith([
-        'delete-op',
-        'outbox-op',
-      ]);
+      expect(mockRedisService.recordStrike).toHaveBeenCalledTimes(1);
 
       expect(mockSqsService.deleteMessage).toHaveBeenCalledWith({
         queueUrl: mockAppConfigService.ScanQueueUrl.data,
@@ -254,6 +284,7 @@ describe('SchedulerService', () => {
       mockDatabaseService.file.findFirst.mockResolvedValueOnce({
         s3Key: key,
         status: 'pending',
+        contentType: 'image/png',
       });
       mockS3Service.getObjectStream.mockResolvedValueOnce({
         success: true,
@@ -267,6 +298,100 @@ describe('SchedulerService', () => {
       await service.handleFileScan().catch(() => {});
 
       expect(mockSqsService.deleteMessage).not.toHaveBeenCalled();
+    });
+
+    it('should reject a disallowed file type without scanning it', async () => {
+      const key = 'uploads/user/fake.png';
+      mockSqsService.receiveMessages.mockResolvedValueOnce({
+        success: true,
+        data: [{ body: makeSqsBody(key), receiptHandle: 'rh-7' }],
+      });
+      mockDatabaseService.file.findFirst.mockResolvedValueOnce({
+        s3Key: key,
+        status: 'pending',
+        contentType: 'image/png',
+      });
+      mockDetectMimeType.mockResolvedValueOnce('application/x-msdownload');
+      mockSqsService.deleteMessage.mockResolvedValue({ success: true });
+
+      await service.handleFileScan();
+
+      expect(mockDatabaseService.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockDatabaseService.file.deleteMany).toHaveBeenCalledWith({
+        where: { s3Key: key },
+      });
+      expect(mockDatabaseService.outboxEvent.create).toHaveBeenCalledWith({
+        data: { type: 'file_deleted', payload: { s3Key: key } },
+      });
+      expect(mockRedisService.recordStrike).toHaveBeenCalledTimes(1);
+      expect(mockS3Service.getObjectStream).not.toHaveBeenCalled();
+      expect(mockSqsService.deleteMessage).toHaveBeenCalledWith({
+        queueUrl: mockAppConfigService.ScanQueueUrl.data,
+        receiptHandle: 'rh-7',
+      });
+    });
+
+    it('should queue the uploads-blocked mail on the strike that blocks the user', async () => {
+      const key = 'uploads/user-1/fake.png';
+      mockSqsService.receiveMessages.mockResolvedValueOnce({
+        success: true,
+        data: [{ body: makeSqsBody(key), receiptHandle: 'rh-9' }],
+      });
+      mockDatabaseService.file.findFirst.mockResolvedValueOnce({
+        s3Key: key,
+        userId: 'user-1',
+        status: 'pending',
+        contentType: 'image/png',
+      });
+      mockDetectMimeType.mockResolvedValueOnce('application/x-msdownload');
+      mockRedisService.recordStrike.mockResolvedValueOnce({
+        success: true,
+        data: { strikes: 3, justBlocked: true },
+        error: null,
+      });
+      mockSqsService.deleteMessage.mockResolvedValue({ success: true });
+
+      await service.handleFileScan();
+
+      expect(mockDatabaseService.outboxEvent.create).toHaveBeenCalledWith({
+        data: {
+          type: 'mail',
+          payload: {
+            template: 'uploads_blocked',
+            userId: 'user-1',
+            blockedUntil: expect.any(String),
+          },
+        },
+      });
+    });
+
+    it('should correct the content type when the detected type is allowed but differs', async () => {
+      const key = 'uploads/user/photo.png';
+      mockSqsService.receiveMessages.mockResolvedValueOnce({
+        success: true,
+        data: [{ body: makeSqsBody(key), receiptHandle: 'rh-8' }],
+      });
+      mockDatabaseService.file.findFirst.mockResolvedValueOnce({
+        s3Key: key,
+        status: 'pending',
+        contentType: 'image/png',
+      });
+      mockDetectMimeType.mockResolvedValueOnce('image/jpeg');
+      mockS3Service.getObjectStream.mockResolvedValueOnce({
+        success: true,
+        data: createMockStream(),
+      });
+      mockDatabaseService.file.updateMany.mockResolvedValue({ count: 1 });
+      mockSqsService.deleteMessage.mockResolvedValue({ success: true });
+      mockScanStream.mockResolvedValueOnce({ isInfected: false });
+
+      await service.handleFileScan();
+
+      expect(mockDatabaseService.file.updateMany).toHaveBeenCalledWith({
+        where: { s3Key: key },
+        data: { contentType: 'image/jpeg' },
+      });
+      expect(mockScanStream).toHaveBeenCalled();
     });
 
     it('should skip and delete message when file is not found in the database', async () => {
@@ -313,6 +438,7 @@ describe('SchedulerService', () => {
       mockDatabaseService.file.findFirst.mockResolvedValueOnce({
         s3Key: decoded,
         status: 'pending',
+        contentType: 'image/png',
       });
       mockS3Service.getObjectStream.mockResolvedValueOnce({
         success: true,
@@ -345,6 +471,7 @@ describe('SchedulerService', () => {
       });
       mockDatabaseService.file.findFirst.mockResolvedValue({
         status: 'pending',
+        contentType: 'image/png',
       });
       mockS3Service.getObjectStream.mockResolvedValue({
         success: true,

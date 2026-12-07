@@ -11,13 +11,24 @@ import {
   SqsService,
   DatabaseService,
   AppConfigService,
+  RedisService,
 } from '../../core';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
+
 import { tracer, markSpanFailed } from '../../telemetry';
+import { makeUploadBlockKey, makeUploadStrikesKey } from '../../common';
 import { makeOutboxEvent } from '../outbox/outbox.types';
+
+import { checkFileType, detectMimeType, MAGIC_BYTES_LENGTH } from './file-type';
+
+const STRIKE_THRESHOLD = 3;
+const STRIKE_WINDOW_SECONDS = 24 * 60 * 60;
+const UPLOAD_BLOCK_SECONDS = 12 * 60 * 60;
 
 type ScanResult =
   | 'clean'
   | 'infected'
+  | 'rejected'
   | 'scan_error'
   | 's3_error'
   | 'config_error'
@@ -44,6 +55,7 @@ export class SchedulerService implements OnModuleInit {
     private readonly sqsService: SqsService,
     private readonly configService: AppConfigService,
     private readonly databaseService: DatabaseService,
+    private readonly redisService: RedisService,
   ) {
     if (
       !this.configService.ClamavHost.data ||
@@ -151,7 +163,7 @@ export class SchedulerService implements OnModuleInit {
         }
 
         if (!messages?.length) {
-          this.logger.log({ message: 'No messages to process' });
+          this.logger.debug({ message: 'No messages to process' });
 
           span.setAttribute('file_scan.batch.size', 0);
 
@@ -263,6 +275,19 @@ export class SchedulerService implements OnModuleInit {
       return 'config_error';
     }
 
+    // get and verify the actual mimetype of the file
+    const verificationResult = await this.verifyFileType({
+      userId: file.userId,
+      s3Key,
+      bucket,
+      declaredType: file.contentType,
+      receiptHandle: message.receiptHandle,
+      scanQueueUrl,
+      span,
+    });
+
+    if (verificationResult) return verificationResult;
+
     const { data: stream, error } = await this.s3Service.getObjectStream({
       key: s3Key,
       bucket,
@@ -295,13 +320,12 @@ export class SchedulerService implements OnModuleInit {
     if (infected) {
       this.logger.warn({ message: 'Infected file detected', s3Key });
 
-      await this.databaseService.$transaction([
-        this.databaseService.file.deleteMany({ where: { s3Key } }),
-
-        this.databaseService.outboxEvent.create({
-          data: makeOutboxEvent('file_infected', { s3Key }),
-        }),
-      ]);
+      await this.removeFile({
+        s3Key,
+        userId: file.userId,
+        event: 'file_infected',
+        strike: true,
+      });
     } else {
       await this.databaseService.file.updateMany({
         where: { s3Key },
@@ -315,6 +339,176 @@ export class SchedulerService implements OnModuleInit {
     });
 
     return infected ? 'infected' : 'clean';
+  }
+
+  /** returns a result to stop at, or null if the file should go on to be scanned */
+  private async verifyFileType({
+    userId,
+    s3Key,
+    bucket,
+    declaredType,
+    receiptHandle,
+    scanQueueUrl,
+    span,
+  }: {
+    userId: string;
+    s3Key: string;
+    bucket: string;
+    declaredType: string;
+    receiptHandle: string;
+    scanQueueUrl: string;
+    span: Span;
+  }): Promise<ScanResult | null> {
+    // get the bytes required to detect the mimetype
+    const head = await this.s3Service.getObjectHead({
+      key: s3Key,
+      bucket,
+      length: MAGIC_BYTES_LENGTH,
+    });
+
+    if (!head.success) {
+      this.logger.error({
+        message: 'Failed to read S3 object head',
+        s3Key,
+        error: head.error,
+      });
+
+      return 's3_error';
+    }
+
+    const detected = await detectMimeType(head.data);
+    const typeCheck = checkFileType(declaredType, detected);
+
+    span.setAttribute('file.declared_type', declaredType);
+    span.setAttribute('file.detected_type', detected ?? 'unknown');
+
+    // if the file is not allowed, delete it from the db and from s3
+    if (!typeCheck.allowed) {
+      this.logger.warn({
+        message: 'File type not allowed, rejecting',
+        s3Key,
+        declared: declaredType,
+        detected: typeCheck.detected,
+      });
+
+      await this.removeFile({
+        s3Key,
+        userId,
+        event: 'file_deleted',
+        strike: true,
+      });
+
+      await this.sqsService.deleteMessage({
+        queueUrl: scanQueueUrl,
+        receiptHandle,
+      });
+
+      return 'rejected';
+    }
+
+    // if the file is allowed and the declared and detected content type match, proceed to scan
+    if (typeCheck.contentType === declaredType) return null;
+
+    // if the file is allowed and the declared and detected types dont match, update the metadata with the correct content type
+    try {
+      await this.databaseService.file.updateMany({
+        where: { s3Key },
+        data: { contentType: typeCheck.contentType },
+      });
+
+      return null;
+    } catch (error: unknown) {
+      // the user already has a file with this name and the real type
+      if (
+        error instanceof PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        this.logger.warn({
+          message: 'Corrected content type conflicts with an existing file',
+          s3Key,
+          contentType: typeCheck.contentType,
+        });
+
+        // name clash isnt an abuse so it doesnt need a striek
+        await this.removeFile({
+          s3Key,
+          userId,
+          event: 'file_deleted',
+          strike: false,
+        });
+
+        await this.sqsService.deleteMessage({
+          queueUrl: scanQueueUrl,
+          receiptHandle,
+        });
+
+        return 'rejected';
+      }
+
+      throw error;
+    }
+  }
+
+  private async removeFile({
+    s3Key,
+    userId,
+    event,
+    strike,
+  }: {
+    s3Key: string;
+    userId: string;
+    event: 'file_infected' | 'file_deleted';
+    strike: boolean;
+  }) {
+    const justBlocked = strike && (await this.recordUploadStrike(userId));
+    const blockedUntil = new Date(Date.now() + UPLOAD_BLOCK_SECONDS * 1000);
+
+    await this.databaseService.$transaction(async (tx) => {
+      await tx.file.deleteMany({ where: { s3Key } });
+
+      await tx.outboxEvent.create({
+        data: makeOutboxEvent(event, { s3Key }),
+      });
+
+      // TODO: notification for the removed file
+
+      if (justBlocked) {
+        await tx.outboxEvent.create({
+          data: makeOutboxEvent('mail', {
+            template: 'uploads_blocked',
+            userId,
+            blockedUntil: blockedUntil.toISOString(),
+          }),
+        });
+      }
+    });
+  }
+
+  private async recordUploadStrike(userId: string): Promise<boolean> {
+    const { success, data, error } = await this.redisService.recordStrike({
+      strikesKey: makeUploadStrikesKey(userId),
+      blockKey: makeUploadBlockKey(userId),
+      windowSeconds: STRIKE_WINDOW_SECONDS,
+      threshold: STRIKE_THRESHOLD,
+      blockSeconds: UPLOAD_BLOCK_SECONDS,
+    });
+
+    // don't let a redis outage stop files being removed
+    if (!success) {
+      this.logger.error({
+        message: 'Failed to record upload strike',
+        userId,
+        error,
+      });
+
+      return false;
+    }
+
+    if (data.justBlocked) {
+      this.logger.warn({ message: 'User blocked from uploading', userId });
+    }
+
+    return data.justBlocked;
   }
 
   private extractS3Key(body: string): string | null {
