@@ -177,6 +177,30 @@ model PersonalAccessTokens {
   @@map("personal_access_tokens")
 }
 
+
+model OutboxEvent {
+  id String @id @default(uuid())
+
+  type    OutboxEventType
+  payload Json
+
+  attempts  Int     @default(0)
+  lastError String? @map("last_error")
+
+  availableAt DateTime  @default(now()) @map("available_at")
+  processedAt DateTime? @map("processed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index(name: "outbox_events_pending_idx", fields: [processedAt, availableAt])
+  @@map("outbox_events")
+}
+
+enum OutboxEventType {
+  file_infected
+  file_deleted
+}
+
 enum SubscriptionProvider {
   polar
 }

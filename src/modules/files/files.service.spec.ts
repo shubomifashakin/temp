@@ -30,8 +30,6 @@ import { MINUTES_10 } from '../../common';
 import {
   S3Module,
   S3Service,
-  SqsModule,
-  SqsService,
   RedisModule,
   RedisService,
   HasherModule,
@@ -57,6 +55,9 @@ const mockDatabaseService = {
     delete: jest.fn(),
     findMany: jest.fn(),
     findUniqueOrThrow: jest.fn(),
+  },
+  outboxEvent: {
+    create: jest.fn(),
   },
   $transaction: jest.fn().mockImplementation((callback) => {
     // Simulate transaction by executing callback with mock transaction object
@@ -99,10 +100,6 @@ const mockS3Service = {
   abortMultipartUpload: jest.fn(),
 };
 
-const mockSqsService = {
-  pushMessage: jest.fn(),
-};
-
 const mockLogger = {
   error: jest.fn(),
   warn: jest.fn(),
@@ -128,7 +125,6 @@ describe('FilesService', () => {
       imports: [
         JwtModule,
         S3Module,
-        SqsModule,
         RedisModule,
         HasherModule,
         DatabaseModule,
@@ -141,8 +137,6 @@ describe('FilesService', () => {
       .useValue(mockRedisService)
       .overrideProvider(S3Service)
       .useValue(mockS3Service)
-      .overrideProvider(SqsService)
-      .useValue(mockSqsService)
       .overrideProvider(HasherService)
       .useValue(mockHasherService)
       .compile();
@@ -328,15 +322,9 @@ describe('FilesService', () => {
       s3Key: testS3Key,
     });
 
-    mockDatabaseService.$transaction.mockImplementation((callback) => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call
-      return callback(mockDatabaseService);
-    });
-
-    mockSqsService.pushMessage.mockResolvedValue({
-      success: true,
-      error: null,
-    });
+    mockDatabaseService.file.delete.mockReturnValueOnce('delete-op');
+    mockDatabaseService.outboxEvent.create.mockReturnValueOnce('outbox-op');
+    mockDatabaseService.$transaction.mockResolvedValueOnce([]);
 
     mockRedisService.delete.mockResolvedValue({
       success: true,
@@ -346,30 +334,14 @@ describe('FilesService', () => {
     const res = await service.deleteSingleFile('test-user-id', '1');
 
     expect(res).toEqual({ message: 'success' });
-    expect(mockDatabaseService.$transaction).toHaveBeenCalledTimes(1);
-    expect(mockDatabaseService.file.delete).toHaveBeenCalled();
-    expect(mockSqsService.pushMessage).toHaveBeenCalledWith({
-      message: { s3Key: testS3Key },
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      queueUrl: expect.any(String),
+    expect(mockDatabaseService.outboxEvent.create).toHaveBeenCalledWith({
+      data: { type: 'file_deleted', payload: { s3Key: testS3Key } },
     });
+    expect(mockDatabaseService.$transaction).toHaveBeenCalledWith([
+      'delete-op',
+      'outbox-op',
+    ]);
     expect(mockRedisService.delete).toHaveBeenCalledWith(makeFileCacheKey('1'));
-  });
-
-  it('should not delete a single file, since it failed to push to sqs', async () => {
-    mockDatabaseService.file.findUniqueOrThrow.mockResolvedValue({
-      s3_key: 'test-key',
-    });
-
-    mockSqsService.pushMessage.mockResolvedValue({
-      success: false,
-      error: new Error('test error'),
-    });
-
-    await expect(service.deleteSingleFile('test-user-id', '1')).rejects.toThrow(
-      InternalServerErrorException,
-    );
-    expect(mockDatabaseService.file.findUniqueOrThrow).toHaveBeenCalled();
   });
 
   it('should update a single file', async () => {

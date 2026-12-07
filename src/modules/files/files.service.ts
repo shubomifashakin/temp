@@ -31,12 +31,12 @@ import {
 import { MINUTES_10 } from '../../common';
 import {
   S3Service,
-  SqsService,
   RedisService,
   HasherService,
   DatabaseService,
   AppConfigService,
 } from '../../core';
+import { makeOutboxEvent } from '../outbox/outbox.types';
 
 import {
   linksCreatedCounter,
@@ -50,7 +50,6 @@ export class FilesService {
 
   constructor(
     private readonly s3Service: S3Service,
-    private readonly sqsService: SqsService,
     private readonly redisService: RedisService,
     private readonly configService: AppConfigService,
     private readonly hasherService: HasherService,
@@ -469,23 +468,13 @@ export class FilesService {
       select: { s3Key: true },
     });
 
-    await this.databaseService.$transaction(async (tx) => {
-      await tx.file.delete({ where: { id: fileId, userId } });
+    await this.databaseService.$transaction([
+      this.databaseService.file.delete({ where: { id: fileId, userId } }),
 
-      const queued = await this.sqsService.pushMessage({
-        message: { s3Key: fileExists.s3Key },
-        queueUrl: this.configService.FileDeletionQueueUrl.data!,
-      });
-
-      if (!queued.success) {
-        this.logger.error({
-          error: queued.error,
-          message: 'Failed to queue file for deletion',
-        });
-
-        throw new InternalServerErrorException();
-      }
-    });
+      this.databaseService.outboxEvent.create({
+        data: makeOutboxEvent('file_deleted', { s3Key: fileExists.s3Key }),
+      }),
+    ]);
 
     const { success, error } = await this.redisService.delete(
       makeFileCacheKey(fileId),

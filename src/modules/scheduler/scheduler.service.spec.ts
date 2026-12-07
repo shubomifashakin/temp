@@ -23,10 +23,14 @@ jest.mock('clamscan', () => {
 });
 
 const mockDatabaseService = {
+  $transaction: jest.fn(),
   file: {
     deleteMany: jest.fn(),
     updateMany: jest.fn(),
     findFirst: jest.fn(),
+  },
+  outboxEvent: {
+    create: jest.fn(),
   },
 };
 
@@ -202,7 +206,7 @@ describe('SchedulerService', () => {
       });
     });
 
-    it('should delete file and push to infected queue when clamscan exits with 1', async () => {
+    it('should delete file and record a file_infected outbox event in one transaction when infected', async () => {
       const key = 'uploads/user/malware.exe';
       mockSqsService.receiveMessages.mockResolvedValueOnce({
         success: true,
@@ -216,8 +220,9 @@ describe('SchedulerService', () => {
         success: true,
         data: createMockStream(),
       });
-      mockDatabaseService.file.deleteMany.mockResolvedValueOnce({ count: 1 });
-      mockSqsService.pushMessage.mockResolvedValue({ success: true });
+      mockDatabaseService.file.deleteMany.mockReturnValueOnce('delete-op');
+      mockDatabaseService.outboxEvent.create.mockReturnValueOnce('outbox-op');
+      mockDatabaseService.$transaction.mockResolvedValueOnce([]);
       mockSqsService.deleteMessage.mockResolvedValue({ success: true });
       mockScanStream.mockResolvedValueOnce({ isInfected: true });
 
@@ -226,11 +231,42 @@ describe('SchedulerService', () => {
       expect(mockDatabaseService.file.deleteMany).toHaveBeenCalledWith({
         where: { s3Key: key },
       });
-      expect(mockSqsService.pushMessage).toHaveBeenCalledWith({
-        queueUrl: mockAppConfigService.InfectedFilesQueueUrl.data,
-        message: { s3Key: key },
+      expect(mockDatabaseService.outboxEvent.create).toHaveBeenCalledWith({
+        data: { type: 'file_infected', payload: { s3Key: key } },
       });
-      expect(mockSqsService.deleteMessage).toHaveBeenCalled();
+      expect(mockDatabaseService.$transaction).toHaveBeenCalledWith([
+        'delete-op',
+        'outbox-op',
+      ]);
+
+      expect(mockSqsService.deleteMessage).toHaveBeenCalledWith({
+        queueUrl: mockAppConfigService.ScanQueueUrl.data,
+        receiptHandle: 'rh-2',
+      });
+    });
+
+    it('should not delete the scan message if the infected transaction fails', async () => {
+      const key = 'uploads/user/malware.exe';
+      mockSqsService.receiveMessages.mockResolvedValueOnce({
+        success: true,
+        data: [{ body: makeSqsBody(key), receiptHandle: 'rh-6' }],
+      });
+      mockDatabaseService.file.findFirst.mockResolvedValueOnce({
+        s3Key: key,
+        status: 'pending',
+      });
+      mockS3Service.getObjectStream.mockResolvedValueOnce({
+        success: true,
+        data: createMockStream(),
+      });
+      mockDatabaseService.$transaction.mockRejectedValueOnce(
+        new Error('db down'),
+      );
+      mockScanStream.mockResolvedValueOnce({ isInfected: true });
+
+      await service.handleFileScan().catch(() => {});
+
+      expect(mockSqsService.deleteMessage).not.toHaveBeenCalled();
     });
 
     it('should skip and delete message when file is not found in the database', async () => {

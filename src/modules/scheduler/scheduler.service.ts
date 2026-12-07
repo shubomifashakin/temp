@@ -12,8 +12,8 @@ import {
   DatabaseService,
   AppConfigService,
 } from '../../core';
-import { tracer } from '../../telemetry';
-import { makeError } from '../../common';
+import { tracer, markSpanFailed } from '../../telemetry';
+import { makeOutboxEvent } from '../outbox/outbox.types';
 
 type ScanResult =
   | 'clean'
@@ -32,14 +32,6 @@ const FAILED_RESULTS: ReadonlySet<ScanResult> = new Set([
 ]);
 
 const METADATA_CLEANUP_BATCH_SIZE = 100;
-
-function markSpanFailed(span: Span, error: unknown) {
-  const err = makeError(error);
-
-  span.recordException(err);
-
-  span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
-}
 
 @Injectable()
 export class SchedulerService implements OnModuleInit {
@@ -303,15 +295,13 @@ export class SchedulerService implements OnModuleInit {
     if (infected) {
       this.logger.warn({ message: 'Infected file detected', s3Key });
 
-      await this.databaseService.file.deleteMany({ where: { s3Key } });
+      await this.databaseService.$transaction([
+        this.databaseService.file.deleteMany({ where: { s3Key } }),
 
-      const infectedQueueUrl = this.configService.InfectedFilesQueueUrl.data;
-      if (infectedQueueUrl) {
-        await this.sqsService.pushMessage({
-          queueUrl: infectedQueueUrl,
-          message: { s3Key },
-        });
-      }
+        this.databaseService.outboxEvent.create({
+          data: makeOutboxEvent('file_infected', { s3Key }),
+        }),
+      ]);
     } else {
       await this.databaseService.file.updateMany({
         where: { s3Key },
