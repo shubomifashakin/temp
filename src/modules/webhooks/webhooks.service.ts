@@ -5,24 +5,13 @@ import {
   Logger,
 } from '@nestjs/common';
 
-import {
-  FileEventsDto,
-  FileDeletedEventPayload,
-  FileValidatedEventPayload,
-} from './common/dtos/file-events.dto';
+import { FileEventsDto } from './common/dtos/file-events.dto';
 
 import { Order } from '@polar-sh/sdk/models/components/order';
 import { Subscription } from '@polar-sh/sdk/models/components/subscription';
 import { EventType } from '@polar-sh/sdk/models/operations/webhookslistwebhookdeliveries';
 
-import { makeFileCacheKey } from '../files';
-
-import {
-  RedisService,
-  PolarService,
-  DatabaseService,
-  AppConfigService,
-} from '../../core';
+import { PolarService, DatabaseService, AppConfigService } from '../../core';
 
 import { FnResult } from '../../types/common.types';
 import { makeError } from '../../common';
@@ -32,65 +21,14 @@ export class WebhooksService {
   logger = new Logger(WebhooksService.name);
 
   constructor(
-    private readonly redisService: RedisService,
     private readonly polarService: PolarService,
     private readonly configService: AppConfigService,
     private readonly databaseService: DatabaseService,
   ) {}
 
   async handleFileEvents(dto: FileEventsDto) {
-    if (dto.type === 'file:validated') {
-      const validatedData = dto.data as FileValidatedEventPayload;
-
-      const isOld = await this.databaseService.file.findFirst({
-        where: {
-          s3Key: validatedData.key,
-        },
-        select: { lastEventAt: true },
-      });
-
-      if (!isOld) {
-        this.logger.warn({
-          message: 'Ignoring file validation event for non-existent file',
-          data: dto,
-        });
-
-        return { message: 'success' };
-      }
-
-      if (isOld?.lastEventAt && isOld.lastEventAt > new Date(dto.timestamp)) {
-        this.logger.warn({
-          message: 'Ignoring old file validation event',
-          data: dto,
-        });
-
-        return { message: 'success' };
-      }
-
-      const data = await this.databaseService.file.update({
-        where: {
-          s3Key: validatedData.key,
-        },
-        data: {
-          status: validatedData.infected ? 'unsafe' : 'safe',
-          lastEventAt: new Date(dto.timestamp),
-        },
-      });
-
-      const cached = await this.redisService.delete(makeFileCacheKey(data.id));
-
-      if (!cached.success) {
-        this.logger.error({
-          message: 'Failed to delete file from cache',
-          error: cached.error,
-        });
-      }
-
-      return { message: 'success' };
-    }
-
     if (dto.type === 'file:deleted') {
-      const deletedData = dto.data as FileDeletedEventPayload;
+      const deletedData = dto.data;
 
       const oldFiles = await this.databaseService.file.findMany({
         where: {

@@ -22,12 +22,11 @@ import { WebhooksService } from './webhooks.service';
 import {
   FileEventsDto,
   FileDeletedEventPayload,
-  FileValidatedEventPayload,
 } from './common/dtos/file-events.dto';
 import { FilesWebhooksGuard } from './common/guards/files-webhook.guard';
 import { PolarWebhookGuard } from './common/guards/polar-webhook.guard';
 
-@ApiExtraModels(FileDeletedEventPayload, FileValidatedEventPayload)
+@ApiExtraModels(FileDeletedEventPayload)
 @Controller('webhooks')
 export class WebhooksController {
   private logger = new Logger(WebhooksController.name);
