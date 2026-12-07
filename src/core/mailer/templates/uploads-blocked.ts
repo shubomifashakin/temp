@@ -8,11 +8,14 @@ const escapeHtml = (value: string) =>
 export function uploadsBlockedEmail({
   name,
   blockedUntil,
+  supportMail,
 }: {
   name: string;
   blockedUntil: Date;
+  supportMail: string;
 }) {
   const until = blockedUntil.toUTCString();
+  const support = escapeHtml(supportMail);
 
   return {
     subject: 'Your uploads have been paused',
@@ -36,7 +39,8 @@ export function uploadsBlockedEmail({
                   Your existing files and links are not affected. Uploads will resume automatically after that time.
                 </p>
                 <p style="margin:0;font-size:15px;line-height:1.6;">
-                  If you think this is a mistake, reply to this email and we'll take a look.
+                  If you think this is a mistake, reply to this email or contact
+                  <a href="mailto:${support}" style="color:#18181b;">${support}</a> and we'll take a look.
                 </p>
               </td>
             </tr>

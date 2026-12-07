@@ -31,8 +31,13 @@ const mockMailerService = {
 };
 
 const mockAppConfigService = {
-  MailerFrom: {
-    data: 'Temp <notifications@temp.test>',
+  NotificationsMail: {
+    data: 'notifications@temp.test',
+    success: true,
+    error: null,
+  },
+  SupportMail: {
+    data: 'support@temp.test',
     success: true,
     error: null,
   },
@@ -140,7 +145,8 @@ describe('OutboxService', () => {
     expect(mockMailerService.sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         receiver: 'user@temp.test',
-        sender: mockAppConfigService.MailerFrom.data,
+        sender: 'Temp <notifications@temp.test>',
+        replyTo: 'Temp Support <support@temp.test>',
         idempotencyKey: 'event-2',
       }),
     );

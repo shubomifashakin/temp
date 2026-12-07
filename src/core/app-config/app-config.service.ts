@@ -32,11 +32,25 @@ export class AppConfigService {
     }
   }
 
-  get MailerFrom(): FnResult<string> {
+  get NotificationsMail(): FnResult<string> {
     try {
-      const mailerFrom = this.configService.getOrThrow<string>('MAILER_FROM');
+      const mail = this.configService.getOrThrow<string>('NOTIFICATIONS_MAIL');
 
-      return { success: true, data: mailerFrom, error: null };
+      return { success: true, data: mail, error: null };
+    } catch (error) {
+      return {
+        success: false,
+        data: null,
+        error: makeError(error),
+      };
+    }
+  }
+
+  get SupportMail(): FnResult<string> {
+    try {
+      const mail = this.configService.getOrThrow<string>('SUPPORT_MAIL');
+
+      return { success: true, data: mail, error: null };
     } catch (error) {
       return {
         success: false,
