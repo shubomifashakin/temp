@@ -13,9 +13,9 @@ import {
 
 import { ClaimedOutboxEvent, MailPayload } from './outbox.types';
 
-const DISPATCH_INTERVAL_MS = 30 * 60 * 1000;
+const DISPATCH_INTERVAL_MS = 60 * 1000;
 
-const DISPATCH_BATCH_SIZE = 1000;
+const DISPATCH_BATCH_SIZE = 100;
 
 export const MAX_ATTEMPTS = 10;
 
