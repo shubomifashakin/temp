@@ -239,8 +239,11 @@ export class OutboxService {
       throw new Error('Invalid mail payload');
     }
 
-    const sender = this.configService.MailerFrom;
+    const sender = this.configService.NotificationsMail;
     if (!sender.success) throw sender.error;
+
+    const support = this.configService.SupportMail;
+    if (!support.success) throw support.error;
 
     const user = await this.databaseService.user.findUnique({
       where: { id: payload.userId },
@@ -252,10 +255,12 @@ export class OutboxService {
     const { subject, html } = uploadsBlockedEmail({
       name: user.name,
       blockedUntil: new Date(payload.blockedUntil),
+      supportMail: support.data,
     });
 
     const { success, error } = await this.mailerService.sendMail({
-      sender: sender.data,
+      sender: `Temp <${sender.data}>`,
+      replyTo: `Temp Support <${support.data}>`,
       receiver: user.email,
       subject,
       html,

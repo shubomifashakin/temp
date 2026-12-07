@@ -18,8 +18,11 @@ class EnvConfig {
   @IsNotEmpty()
   RESEND_API_KEY: string;
 
-  @IsEmail({ require_display_name: true })
-  MAILER_FROM: string;
+  @IsEmail()
+  NOTIFICATIONS_MAIL: string;
+
+  @IsEmail()
+  SUPPORT_MAIL: string;
 
   @IsUrl({ require_tld: false })
   BASE_URL: string;

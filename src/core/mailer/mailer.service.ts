@@ -25,18 +25,20 @@ export class MailerService {
     attachments,
     subject,
     html,
+    replyTo,
     idempotencyKey,
   }: {
     receiver: string;
     sender: string;
     html: string;
     subject: string;
+    replyTo?: string;
     attachments?: Attachment[];
     idempotencyKey?: string;
   }): Promise<FnResult<null>> {
     try {
       const { error } = await this.client.emails.send(
-        { from: sender, to: receiver, attachments, html, subject },
+        { from: sender, to: receiver, replyTo, attachments, html, subject },
         { idempotencyKey },
       );
 
