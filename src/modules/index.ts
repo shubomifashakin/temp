@@ -2,6 +2,7 @@ export * from './auth';
 export * from './files';
 export * from './health';
 export * from './links';
+export * from './outbox';
 export * from './scheduler';
 export * from './subscriptions';
 export * from './users';

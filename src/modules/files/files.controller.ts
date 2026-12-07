@@ -26,6 +26,7 @@ import {
   ApiOperation,
   ApiCookieAuth,
   ApiBadRequestResponse,
+  ApiForbiddenResponse,
   ApiPayloadTooLargeResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -45,6 +46,7 @@ import { GetFilesResponseDto } from './dtos/get-files-response.dto';
 import { CreateLinkResponseDto } from './dtos/create-link-response.dto';
 import { GetFileLinksResponseDto } from './dtos/get-file-links-response.dto';
 import { CreateLinkGuard } from './common/guards/create-link.guard';
+import { UploadBlockGuard } from './common/guards/upload-block.guard';
 import {
   PresignedPostResponseDto,
   MultipartInitiatedResponseDto,
@@ -60,7 +62,11 @@ export class FilesController {
   constructor(private readonly filesService: FilesService) {}
 
   @Throttle({ default: { limit: 10, ttl: 60 } })
+  @UseGuards(UploadBlockGuard)
   @UseInterceptors(SubscriptionPlanInterceptor)
+  @ApiForbiddenResponse({
+    description: 'Uploads are paused after repeated unsafe files',
+  })
   @ApiOperation({
     summary: 'Request an upload URL',
     description:

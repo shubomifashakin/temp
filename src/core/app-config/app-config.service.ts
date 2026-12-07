@@ -17,6 +17,35 @@ export class AppConfigService {
     }
   }
 
+  get ResendApiKey(): FnResult<string> {
+    try {
+      const resendApiKey =
+        this.configService.getOrThrow<string>('RESEND_API_KEY');
+
+      return { success: true, data: resendApiKey, error: null };
+    } catch (error) {
+      return {
+        success: false,
+        data: null,
+        error: makeError(error),
+      };
+    }
+  }
+
+  get MailerFrom(): FnResult<string> {
+    try {
+      const mailerFrom = this.configService.getOrThrow<string>('MAILER_FROM');
+
+      return { success: true, data: mailerFrom, error: null };
+    } catch (error) {
+      return {
+        success: false,
+        data: null,
+        error: makeError(error),
+      };
+    }
+  }
+
   get RedisUrl(): FnResult<string> {
     try {
       const url = this.configService.getOrThrow<string>('REDIS_URL');

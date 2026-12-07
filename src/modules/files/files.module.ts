@@ -5,7 +5,6 @@ import { FilesController } from './files.controller';
 
 import {
   S3Module,
-  SqsModule,
   RedisModule,
   HasherModule,
   DatabaseModule,
@@ -14,6 +13,6 @@ import {
 @Module({
   providers: [FilesService],
   controllers: [FilesController],
-  imports: [DatabaseModule, RedisModule, S3Module, SqsModule, HasherModule],
+  imports: [DatabaseModule, RedisModule, S3Module, HasherModule],
 })
 export class FilesModule {}

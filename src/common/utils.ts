@@ -6,12 +6,20 @@ import {
   validateSync,
   IsNumber,
   Min,
+  IsEmail,
 } from 'class-validator';
 
 class EnvConfig {
   @IsString()
   @IsNotEmpty()
   DATABASE_URL: string;
+
+  @IsString()
+  @IsNotEmpty()
+  RESEND_API_KEY: string;
+
+  @IsEmail({ require_display_name: true })
+  MAILER_FROM: string;
 
   @IsUrl({ require_tld: false })
   BASE_URL: string;
@@ -197,4 +205,12 @@ export function makeOauthStateKey(token: string): string {
 
 export function makeUserKey(userId: string): string {
   return `user:${userId}`;
+}
+
+export function makeUploadStrikesKey(userId: string): string {
+  return `strikes:upload:${userId}`;
+}
+
+export function makeUploadBlockKey(userId: string): string {
+  return `blocked:upload:${userId}`;
 }

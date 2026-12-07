@@ -161,6 +161,38 @@ export class S3Service implements OnModuleDestroy {
     }
   }
 
+  /** reads the first `length` bytes of an object (fewer if the object is smaller) */
+  async getObjectHead({
+    key,
+    bucket,
+    length,
+  }: {
+    key: string;
+    bucket: string;
+    length: number;
+  }): Promise<FnResult<Uint8Array>> {
+    try {
+      const response = await this.s3Client.send(
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Range: `bytes=0-${length - 1}`,
+        }),
+      );
+
+      const bytes = await response.Body!.transformToByteArray();
+
+      return { success: true, data: bytes, error: null };
+    } catch (error) {
+      // a range on an empty object is rejected; it simply has no bytes
+      if ((error as { name?: string }).name === 'InvalidRange') {
+        return { success: true, data: new Uint8Array(), error: null };
+      }
+
+      return { error: makeError(error), data: null, success: false };
+    }
+  }
+
   async createMultipartUpload({
     key,
     bucket,
